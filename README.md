@@ -22,7 +22,7 @@ R opens recipes, U opens uses.
 ## Requirements
 
 - Minecraft 1.21.1, NeoForge 21.1.x. The server only needs the mod for stages, drop sources and giving items.
-- Requires JEI 19.42 or newer, no other mods needed.
+- Requires JEI 19.42 or newer and [RYSCore](https://www.curseforge.com/minecraft/mc-mods/ryscore), the shared library of the RYS family.
 - Optional: AE2, Modular Machinery Reborn.
 - Languages: English and Russian.
 
@@ -91,7 +91,7 @@ R открывает рецепты, U использования.
 ### Требования
 
 - Minecraft 1.21.1, NeoForge 21.1.x. Серверу мод нужен только для стадий, источников добычи и выдачи предметов.
-- Нужен JEI 19.42 или новее, других модов не требует.
+- Нужны JEI 19.42 или новее и библиотека семьи [RYSCore](https://www.curseforge.com/minecraft/mc-mods/ryscore).
 - По желанию: AE2, Modular Machinery Reborn.
 - Языки: русский и английский.
 

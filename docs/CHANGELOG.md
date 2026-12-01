@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.12 (02.12.2026)
+
+* Ядро RYSCore больше не вложено в jar мода: теперь это отдельный обязательный мод-библиотека. Положите jar RYSCore (1.18.0 или новее) в `mods` рядом с модом; без него NeoForge при запуске сообщит, что не хватает RYSCore. Больше ничего не менялось.
+* EN: The core library is now a separate required mod: RYSCore is no longer bundled in this jar. Put RYSCore (1.18.0 or newer) into `mods` next to this mod; without it NeoForge stops at launch and names the missing mod. Nothing else changed.
+
 ## 0.3.11 (24.11.2026)
 
 * Подписи клавиш в подсказках (линза, поиск, закладки, список) не зависят от раскладки клавиатуры: при русской раскладке вместо «[К] рецепты» и «Ctrl+А» снова «[R]» и «Ctrl+F». Буквы и цифры берутся по латинскому имени клавиши, знаки из перевода игры, модификаторы и кнопки мыши как раньше.

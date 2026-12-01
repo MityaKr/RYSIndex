@@ -14,6 +14,6 @@ You may include RYSIndex in any modpack and distribute it there without asking f
 
 ## Third-party
 
-- RYSCore (MPL-2.0, same owner) is bundled in `META-INF/jarjar/`. It contains the Inter and Space Grotesk fonts under the SIL Open Font License 1.1; the license text is inside the bundled RYSCore jar at `assets/ryscore/fonts/OFL.txt`.
+- RYSCore (MPL-2.0, same owner) is a separate required library mod and is not bundled in this jar. It contains the Inter and Space Grotesk fonts under the SIL Open Font License 1.1; the license text is inside the RYSCore jar at `assets/ryscore/fonts/OFL.txt`.
 
 See also [THIRD_PARTY.md](THIRD_PARTY.md).

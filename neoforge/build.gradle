@@ -48,13 +48,6 @@ sourceSets.main {
 
 dependencies {
     implementation "works.repka.ryscore:ryscore-neoforge:${ryscore_version}"
-    // Кор вкладывается в наш jar: игрок ставит один мод, при нескольких модах семьи загрузчик берёт самую новую версию.
-    jarJar("works.repka.ryscore:ryscore-neoforge:[${ryscore_version},2.0.0)") {
-        version {
-            prefer ryscore_version
-        }
-        transitive = false
-    }
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     if (project.findProperty('noJei') == null) {
