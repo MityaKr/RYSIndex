@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.13 (04.12.2026)
+
+* Постройка машин RYSMachines показывается так же, как превью Modular Machinery: объёмная модель, которую можно вращать, приближать и смотреть по слоям, варианты блока сменяются по кругу, под ней материалы, справа над моделью ступень. Для этого нужен RYSCore 1.22.0 или новее.
+* EN: RYSMachines structures are shown like Modular Machinery previews: a 3D model you can rotate, zoom and view layer by layer, block variants cycle, materials below, the stage is named above the model. Requires RYSCore 1.22.0 or newer.
+
 ## 0.3.12 (02.12.2026)
 
 * Ядро RYSCore больше не вложено в jar мода: теперь это отдельный обязательный мод-библиотека. Положите jar RYSCore (1.18.0 или новее) в `mods` рядом с модом; без него NeoForge при запуске сообщит, что не хватает RYSCore. Больше ничего не менялось.

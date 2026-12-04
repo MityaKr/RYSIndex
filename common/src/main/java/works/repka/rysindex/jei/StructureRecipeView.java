@@ -26,6 +26,7 @@ import works.repka.rysindex.model.RecipeView;
 import works.repka.rysindex.model.Stack;
 import works.repka.ryscore.scene.BlockScene;
 import works.repka.ryscore.scene.SceneView;
+import works.repka.ryscore.scene.StructurePreview;
 import works.repka.ryscore.theme.Theme;
 import works.repka.ryscore.ui.Draw;
 import works.repka.ryscore.ui.Icons;
@@ -55,6 +56,9 @@ public final class StructureRecipeView implements RecipeView {
     private final List<Stack> build;
     /** Предмет машины, как его показывает MMR: контроллер с id машины в компонентах. Пустой, если его нет. */
     private final ItemStack machineItem;
+    /** Подпись над сценой от мода (ступень постройки), или null. */
+    @Nullable
+    private final net.minecraft.network.chat.Component caption;
     private final int layers;
     @Nullable
     private SceneView view;
@@ -67,6 +71,12 @@ public final class StructureRecipeView implements RecipeView {
 
     private StructureRecipeView(ResourceLocation id, BlockScene scene, Map<BlockPos, List<BlockState>> variants, List<Ing> inputs,
                                 List<Stack> build, ItemStack machineItem) {
+        this(id, scene, variants, inputs, build, machineItem, null);
+    }
+
+    private StructureRecipeView(ResourceLocation id, BlockScene scene, Map<BlockPos, List<BlockState>> variants, List<Ing> inputs,
+                                List<Stack> build, ItemStack machineItem, @Nullable net.minecraft.network.chat.Component caption) {
+        this.caption = caption;
         this.id = id;
         this.scene = scene;
         this.variants = variants;
@@ -79,6 +89,14 @@ public final class StructureRecipeView implements RecipeView {
     /** Вид для рецепта JEI, если это известное превью структуры, иначе {@code null}: тогда рецепт рисует JEI. */
     @Nullable
     public static StructureRecipeView of(Object recipe) {
+        if (recipe instanceof StructurePreview preview) {
+            try {
+                return ofPreview(preview);
+            } catch (RuntimeException e) {
+                RYSIndex.LOG.warn("Structure preview could not be read: {}", e.toString());
+                return null;
+            }
+        }
         if (!MMR_RECIPE.equals(recipe.getClass().getName())) return null;
         try {
             return ofMmr(recipe);
@@ -144,6 +162,43 @@ public final class StructureRecipeView implements RecipeView {
             RYSIndex.LOG.warn("Machine item {} was not obtained: {}", name, e.toString());
         }
         return new StructureRecipeView(name.withPrefix("multiblock_preview/"), BlockScene.of(states), Map.copyOf(shifted), inputs, build, machineItem);
+    }
+
+    /**
+     * Превью по контракту ядра (RYSCore 1.22, машины RYSMachines): блоки с вариантами, материалы и предмет машины
+     * отдаёт сам рецепт. Постройка по умолчанию для шаблона AE2: первый вариант каждой ячейки материалов.
+     */
+    private static StructureRecipeView ofPreview(StructurePreview preview) {
+        Map<BlockPos, BlockState> states = new HashMap<>();
+        Map<BlockPos, List<BlockState>> variants = new HashMap<>();
+        for (Map.Entry<BlockPos, List<BlockState>> e : preview.previewBlocks().entrySet()) {
+            List<BlockState> found = new ArrayList<>();
+            for (BlockState st : e.getValue()) if (st != null && !st.isAir() && !found.contains(st)) found.add(st);
+            if (found.isEmpty()) continue;
+            states.put(e.getKey(), found.get(0));
+            if (found.size() > 1) variants.put(e.getKey(), found);
+        }
+        BlockScene scene = BlockScene.of(states);
+        // BlockScene сдвигает структуру к нулю: туда же позиции вариантов
+        BlockPos origin = scene.origin();
+        Map<BlockPos, List<BlockState>> shifted = new HashMap<>();
+        for (Map.Entry<BlockPos, List<BlockState>> e : variants.entrySet()) shifted.put(e.getKey().subtract(origin), e.getValue());
+        List<Ing> inputs = new ArrayList<>();
+        List<Stack> build = new ArrayList<>();
+        for (List<ItemStack> stacks : preview.previewMaterials()) {
+            List<Stack> options = new ArrayList<>();
+            for (ItemStack stack : stacks) if (!stack.isEmpty()) options.add(new ItemRes(stack));
+            if (options.isEmpty()) continue;
+            inputs.add(new Ing(options, null));
+            ItemStack first = null;
+            for (ItemStack stack : stacks) if (!stack.isEmpty()) { first = stack; break; }
+            ItemRes block = new ItemRes(first.copyWithCount(1));
+            block.amount = first.getCount();
+            build.add(block);
+        }
+        ItemStack result = preview.previewResult();
+        return new StructureRecipeView(preview.previewId(), scene, Map.copyOf(shifted), inputs, List.copyOf(build),
+            result == null ? ItemStack.EMPTY : result.copy(), preview.previewCaption());
     }
 
     /**
@@ -214,7 +269,7 @@ public final class StructureRecipeView implements RecipeView {
         return build;
     }
 
-    /** Предмет машины: контроллер MMR с id машины. */
+    /** Предмет машины: контроллер MMR с id машины или результат превью по контракту ядра. */
     public ItemStack machineItem() {
         return machineItem;
     }
@@ -400,6 +455,17 @@ public final class StructureRecipeView implements RecipeView {
         String label = (layer == null ? "–" : Integer.toString(layer + 1)) + "/" + layers;
         float labelW = Draw.labelWidth(label, 11.5f, Weight.REGULAR);
         Draw.label(g, label, left + ARROW + 2 + (LABEL_W - labelW) / 2f, top + 3.5f, 11.5f, Weight.REGULAR, t.c("text.muted"));
+        if (caption != null) {
+            // подпись мода справа в той же строке, что слои; длинная обрезается многоточием
+            String text = caption.getString();
+            float maxW = x + WIDTH - CONTROL_X - (right + ARROW + 8);
+            if (Draw.labelWidth(text, 11.5f, Weight.REGULAR) > maxW) {
+                while (text.length() > 1 && Draw.labelWidth(text + "…", 11.5f, Weight.REGULAR) > maxW) text = text.substring(0, text.length() - 1);
+                text = text + "…";
+            }
+            float w = Draw.labelWidth(text, 11.5f, Weight.REGULAR);
+            Draw.label(g, text, x + WIDTH - CONTROL_X - w, top + 3.5f, 11.5f, Weight.REGULAR, t.c("text.muted"));
+        }
     }
 
     private boolean inZone(double mx, double my, int arrowX) {
