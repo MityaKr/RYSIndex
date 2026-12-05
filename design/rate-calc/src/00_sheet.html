@@ -1,0 +1,98 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>00 лист</title><style>
+@font-face{font-family:Inter;font-weight:400;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_latin_400.ttf);unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Inter;font-weight:500;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_latin_500.ttf);unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Inter;font-weight:600;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_latin_600.ttf);unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Inter;font-weight:400;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_cyrillic_400.ttf);unicode-range:U+0400-04FF}
+@font-face{font-family:Inter;font-weight:500;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_cyrillic_500.ttf);unicode-range:U+0400-04FF}
+@font-face{font-family:Inter;font-weight:600;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/inter_cyrillic_600.ttf);unicode-range:U+0400-04FF}
+@font-face{font-family:'Space Grotesk';font-weight:600;src:url(file:///C:/Projects/RepYS/mods/RYSCore/common/src/main/resources/assets/ryscore/fonts/spacegrotesk_latin_600.ttf)}
+:root{--panel:#1c1f27;--pb:#2c313d;--side:#16181f;--card:#20242e;--cb:#343a48;--slot:#12141a;--sb:#262a35;--hover:#2a2f3b;
+--input:#0f1116;--btn:#272c38;--hi:#f7f8fb;--body:#e6e8ee;--mut:#8b93a5;--dim:#5f6678;--acc:#e4b23c;--acct:#15181f;
+--ok:#6fcf8f;--warn:#e4b23c;--bad:#e36b6b;--modbg:#1f2a44;--modfg:#8fb4ff;--fnbg:#2a1f44;--fnfg:#c7a6ff;--tagbg:#1f3a2a;--tagfg:#8fe0a8}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;height:800px;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:var(--body);font-size:12.5px;
+background:linear-gradient(180deg,#5d7fa8 0%,#3d5a7c 32%,#4d6b3f 60%,#2f3f2a 100%)}
+.dimmer{position:absolute;inset:0;background:rgba(14,16,22,.55)}
+.win{position:absolute;background:var(--panel);border:1px solid var(--pb);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:hidden;display:flex;flex-direction:column}
+.head{height:88px;flex:none;display:flex;align-items:center;padding:0 18px;gap:12px;border-bottom:1px solid var(--pb)}
+.head .tt{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;font-size:20px;color:var(--hi);line-height:24px}
+.head .st{font-size:12px;color:var(--mut);line-height:16px}
+.sp{flex:1}
+.slot{flex:none;background:var(--slot);border:1px solid var(--sb);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.btn{height:28px;padding:0 11px;border-radius:9px;background:var(--btn);border:1px solid var(--cb);color:var(--body);font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.sq{width:28px;padding:0;justify-content:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acct);font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--mut)}
+.btn.off{color:var(--dim)}
+.field{height:28px;border-radius:8px;background:var(--input);border:1px solid var(--cb);display:inline-flex;align-items:center;padding:0 10px;color:var(--hi);font-weight:600;font-size:13px}
+.field.focus{border-color:var(--acc)}
+.chip{height:20px;padding:0 7px;border-radius:6px;font-size:10.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.chip.mod{background:var(--modbg);color:var(--modfg)}
+.chip.fn{background:var(--fnbg);color:var(--fnfg)}
+.chip.tag{background:var(--tagbg);color:var(--tagfg)}
+.chip.mute{background:#232732;color:var(--mut)}
+.chip.warn{background:#3a2f17;color:var(--warn)}
+.chip.bad{background:#3a1f22;color:var(--bad)}
+.tier{min-width:20px;height:18px;padding:0 5px;border-radius:5px;background:var(--btn);border:1px solid var(--cb);font-size:10.5px;font-weight:600;color:var(--hi);display:inline-flex;align-items:center;justify-content:center}
+.bar{height:34px;flex:none;display:flex;align-items:center;padding:0 14px 0 16px;gap:8px;border-bottom:1px solid var(--pb)}
+.tabs{display:flex;gap:18px;height:34px;align-items:stretch}
+.tab{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--hi);border-bottom-color:var(--acc)}
+.tab .n{font-size:10.5px;color:var(--dim)}
+.seg{display:inline-flex;height:24px;border-radius:8px;background:var(--input);border:1px solid var(--cb);padding:2px;gap:2px}
+.seg span{padding:0 9px;border-radius:6px;font-size:11.5px;color:var(--mut);display:flex;align-items:center;font-weight:500}
+.seg span.on{background:#343a48;color:var(--hi)}
+.seg span.lock{color:var(--dim)}
+.lbl{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.body{flex:1;display:flex;min-height:0}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.side{width:300px;flex:none;background:var(--side);border-left:1px solid var(--pb);display:flex;flex-direction:column}
+.cols{height:28px;flex:none;display:flex;align-items:center;padding:0 14px 0 16px}
+.rows{flex:1;padding:0 8px;overflow:hidden}
+.row{height:40px;display:flex;align-items:center;padding:0 6px 0 8px;border-radius:8px;position:relative}
+.row.sel{background:var(--card);box-shadow:inset 0 0 0 1px var(--cb)}
+.row.sel:before{content:'';position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+.row.hov{background:#1f232c}
+.row .nm{font-size:12.5px;color:var(--hi);line-height:15px;white-space:nowrap}
+.row .sb{font-size:10.5px;color:var(--dim);line-height:13px;white-space:nowrap}
+.row.raw .nm{color:var(--body)}
+.c-rate{width:128px;text-align:right;white-space:nowrap}
+.c-mach{width:236px;padding-left:20px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.c-num{width:74px;text-align:right;white-space:nowrap}
+.c-load{width:92px;display:flex;align-items:center;gap:7px;justify-content:flex-end;white-space:nowrap}
+.num{font-weight:600;color:var(--hi);font-size:13px}
+.unit{color:var(--mut);font-size:11px}
+.exact{color:var(--dim);font-size:10.5px}
+.track{width:44px;height:4px;border-radius:2px;background:var(--slot);overflow:hidden}
+.track i{display:block;height:100%;background:var(--ok);border-radius:2px}
+.guide{width:22px;height:40px;flex:none;position:relative}
+.guide.v:before{content:'';position:absolute;left:10px;top:0;bottom:0;width:1px;background:var(--pb)}
+.guide.t:before{content:'';position:absolute;left:10px;top:0;bottom:0;width:1px;background:var(--pb)}
+.guide.t:after,.guide.l:after{content:'';position:absolute;left:10px;top:20px;width:9px;height:1px;background:var(--pb)}
+.guide.l:before{content:'';position:absolute;left:10px;top:0;height:20px;width:1px;background:var(--pb)}
+.sec{padding:12px 14px 4px}
+.sec h4{margin:0 0 8px;font-size:10.5px;font-weight:500;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+.kv{display:flex;align-items:center;height:26px;gap:8px;font-size:12px}
+.kv .k{color:var(--body);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv .v{color:var(--hi);font-weight:600;white-space:nowrap}
+.kv .v small{color:var(--mut);font-weight:400;font-size:11px}
+.big{display:flex;gap:8px;padding:12px 14px 2px}
+.big .b{flex:1;background:var(--card);border:1px solid var(--cb);border-radius:10px;padding:8px 10px}
+.big .b .n{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;font-size:20px;color:var(--hi);line-height:24px;white-space:nowrap}
+.big .b .n small{font-family:Inter,sans-serif;font-size:11px;color:var(--mut);font-weight:400}
+.big .b .l{font-size:10.5px;color:var(--mut);line-height:14px}
+.note{font-size:11px;color:var(--mut);line-height:15px}
+.hr{height:1px;background:var(--pb);margin:8px 14px 0}
+.foot{margin-top:auto;padding:12px 14px;display:flex;gap:8px;border-top:1px solid var(--pb)}
+.card{background:var(--card);border:1px solid var(--cb);border-radius:10px}
+.pop{position:absolute;background:var(--panel);border:1px solid var(--cb);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.sw{width:36px;height:20px;border-radius:10px;background:var(--btn);border:1px solid var(--cb);position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:6px;background:var(--mut)}
+.sw.on{background:#3d3212;border-color:var(--acc)}
+.sw.on i{left:19px;background:var(--acc)}
+.callout{position:absolute;font-size:11.5px;color:#fff;background:rgba(14,16,22,.82);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 9px;line-height:15px}
+.delta{font-size:10.5px;font-weight:500}
+.delta.ok{color:var(--ok)}
+.delta.bad{color:var(--bad)}
+.mono{font-family:Consolas,monospace;font-size:11px;color:var(--body);line-height:16px;white-space:pre}
+ body{width:2000px;height:1730px;background:#101217;overflow:hidden}</style></head><body><div style="padding:10px 20px 0;height:34px;font-family:'Space Grotesk',Inter;font-weight:600;font-size:20px;color:#f7f8fb">Калькулятор темпа · RYSIndex · задача 8.7 <span style="font-family:Inter;font-weight:400;font-size:14px;color:#8b93a5">макеты 1280×800, тема slate</span></div><div style="display:grid;grid-template-columns:repeat(3,632px);gap:0 32px;padding:0 20px"><div><img src="../01_tree.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">01. Дерево: темп, машины, загрузка, итог справа</div></div><div><img src="../02_step.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">02. Шаг: рецепт, ступень, модули, присадки</div></div><div><img src="../03_recipe.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">03. Выбор рецепта с числом машин у каждого</div></div><div><img src="../04_compare.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">04. Сравнение с запомненным вариантом</div></div><div><img src="../05_machines.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">05. Вкладка «Машины»: что строить</div></div><div><img src="../06_loop.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">06. Жидкая цель, контур и отходы (числа gen/flows)</div></div><div><img src="../07_report.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">07. Отчёт для сверки с моделью сборки</div></div><div><img src="../08_states.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">08. Состояния: без цели, расчёт, нет времени, потолок</div></div><div><img src="../09_entry.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">09. Входы в окно и цель на доске</div></div><div><img src="../10_compact.png" style="width:632px;height:395px;display:block;border-radius:6px;border:1px solid #2c313d"><div style="font-size:14px;color:#e6e8ee;line-height:26px;white-space:nowrap">10. Тесный экран 960×540</div></div><div style="grid-column:span 2;padding:6px 4px;font-size:15px;line-height:23px;color:#8b93a5"><b style="color:#f7f8fb;font-weight:600">Что решает окно.</b> Игрок называет, что нужно и сколько в минуту, калькулятор показывает дерево линии, число машин на каждом шаге и что возить снаружи.<br><b style="color:#f7f8fb;font-weight:600">Что учитывает.</b> Ступень, модули и присадки машин RYSMachines из их паспорта, потолки, выбор рецепта, готовые полуфабрикаты, контуры отходов, темп вручную там, где у рецепта нет времени.<br><b style="color:#f7f8fb;font-weight:600">Счёт.</b> Спрос идёт вниз по точной потребности, машин берётся целое вверх: тот же счёт, что в gen/flows сборки. Числа линии «Пакет помех» условные, линии «Каркас: жар» настоящие.</div></div></body></html>
