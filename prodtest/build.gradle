@@ -33,6 +33,8 @@ neoForge {
 
 dependencies {
     runtimeOnly files(rootProject.file("neoforge/build/libs/${mod_id}-neoforge-${minecraft_version}-${mod_version}-autotest.jar"))
+    // ядро с 0.3.12 отдельный обязательный мод: в папке run его кладёт сборка, в -PrunDir он лежит в её mods
+    if (project.findProperty('runDir') == null) runtimeOnly "works.repka.ryscore:ryscore-neoforge:${ryscore_version}"
     if (project.findProperty('runDir') == null && project.findProperty('noJei') == null) {
         runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_run_version}"
     }

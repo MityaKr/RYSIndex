@@ -1,6 +1,7 @@
 package works.repka.rysindex.content;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
@@ -28,5 +29,15 @@ class HelpTargetsTest {
         assertEquals(1, HelpTargets.parts(JsonParser.parseString("\"minecraft:piston\"")).size());
         assertEquals(0, HelpTargets.parts(null).size());
         assertEquals(0, HelpTargets.parts(JsonParser.parseString("[]")).size());
+    }
+
+    @Test
+    void conceptIdAndKeywords() {
+        var page = JsonParser.parseString("{\"concept\": \" prolom:flow \", \"keywords\": [\"Поток\", \"φ\", \"\", \"поток\"]}").getAsJsonObject();
+        assertEquals("prolom:flow", HelpTargets.conceptId(page));
+        assertEquals(List.of("поток", "φ"), HelpTargets.keywords(page));
+        assertNull(HelpTargets.conceptId(JsonParser.parseString("{\"concept\": \"Поток\"}").getAsJsonObject()), "не id");
+        assertNull(HelpTargets.conceptId(JsonParser.parseString("{\"target\": \"minecraft:piston\"}").getAsJsonObject()));
+        assertEquals(List.of("сдвиг"), HelpTargets.keywords(JsonParser.parseString("{\"keywords\": \"Сдвиг\"}").getAsJsonObject()));
     }
 }

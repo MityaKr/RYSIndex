@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.14 (05.12.2026)
+
+* Страницы справки без предмета, «понятия»: файл справки с полем `concept` становится отдельной записью списка со своим значком. Поиск находит его по названию и словам страницы, щелчок открывает справку, ссылка `[[help:id]]` на другой странице ведёт к нему. Книга и другие моды открывают понятие по id через ядро (`HelpPages`). Нужен RYSCore 1.24.0 или новее.
+* EN: Help pages without an item ("concepts"): a help file with a `concept` field becomes its own entry in the list with its own icon. Search finds it by title and page keywords, a click opens the page, a `[[help:id]]` link on another page leads to it. The quest book and other mods open a concept by id through the core (`HelpPages`). Requires RYSCore 1.24.0 or newer.
+
 ## 0.3.13 (04.12.2026)
 
 * Постройка машин RYSMachines показывается так же, как превью Modular Machinery: объёмная модель, которую можно вращать, приближать и смотреть по слоям, варианты блока сменяются по кругу, под ней материалы, справа над моделью ступень. Для этого нужен RYSCore 1.22.0 или новее.

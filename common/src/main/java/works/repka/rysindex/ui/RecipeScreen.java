@@ -271,7 +271,9 @@ public final class RecipeScreen extends ScaledScreen {
                 Overlay.toast(tr("rysindex.recipes.none", stack.name()));
                 return false;
             }
-            if (section == Section.HELP && wanted == Section.RECIPES) {
+            if (focus instanceof works.repka.rysindex.model.ConceptRes) {
+                // у понятия ничего, кроме справки, и не бывает: без подсказки
+            } else if (section == Section.HELP && wanted == Section.RECIPES) {
                 Overlay.toast(tr("rysindex.recipes.only_help_recipes"));
             } else if (section == Section.USES || wanted == Section.USES) {
                 Overlay.toast(tr(mode == Lookup.Mode.RECIPES ? "rysindex.recipes.only_uses"

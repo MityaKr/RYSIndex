@@ -27,6 +27,8 @@ public final class RysIndexClient {
     public static void init() {
         Config.get();
         works.repka.ryscore.team.TeamCards.register(RysIndexClient::goalsCard);
+        // понятия справки по id для книги и модов (ядро 1.24)
+        works.repka.ryscore.links.HelpPages.provide(new works.repka.rysindex.content.HelpContent.Pages());
         dockHost();
         RYSIndex.LOG.info("{} client ready", RYSIndex.NAME);
     }

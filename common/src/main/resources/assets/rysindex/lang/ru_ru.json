@@ -370,6 +370,7 @@
   "rysindex.compare.now_no": "Не хватает видов: %s",
   "rysindex.settings.energy_unit": "Единицы энергии",
   "rysindex.settings.energy_unit.note": "Все моды показываются в одной единице: 1 FE = 1 RF = 2,5 J = 0,25 EU",
+  "rysindex.concept.tooltip": "Страница справки, не предмет",
   "rysindex.category.help": "О предмете",
   "rysindex.stage.locked": "Стадия: %s",
   "rysindex.stage.requires": "Откроется с достижением «%s»",

@@ -370,6 +370,7 @@
   "rysindex.compare.now_no": "Missing: %s kinds",
   "rysindex.settings.energy_unit": "Energy units",
   "rysindex.settings.energy_unit.note": "All mods are shown in one unit: 1 FE = 1 RF = 2.5 J = 0.25 EU",
+  "rysindex.concept.tooltip": "Guide page, not an item",
   "rysindex.category.help": "About this item",
   "rysindex.stage.locked": "Stage: %s",
   "rysindex.stage.requires": "Unlocks with the advancement “%s”",

@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -1266,8 +1267,22 @@ final class AutoTest {
                     { "p": "A piston pushes up to 12 blocks when it gets a redstone signal. Put [[item:minecraft:slime_ball]] on it to make a [[item:minecraft:sticky_piston]] that also pulls." },
                     { "warn": "Obsidian, bedrock and containers with items inside cannot be pushed." },
                     { "p": "Usually powered by:" },
+                    { "p": "In a Breach engine the push is driven by [[help:prolom:flow]]." },
                     { "items": ["minecraft:lever", "minecraft:redstone_torch", "minecraft:observer"] }
                   ] }
+                """);
+            // понятия без предмета (0.3.14, задача 8.6): страницы «Поток» и «Сдвиг», ссылка с одной на другую
+            java.nio.file.Files.writeString(dir.resolve("help/concept_flow.json"), """
+                { "concept": "prolom:flow", "title": "Поток", "icon": "minecraft:blaze_powder", "keywords": ["φ", "flow"],
+                  "body": [
+                    { "p": "Поток φ это то, что гонит Двигатель сквозь слой. Пока поток выше порога, секция ломается." },
+                    { "warn": "Если поток падает до нуля, пробитая секция зарастает." },
+                    { "p": "Когда поток устойчив, можно делать [[help:prolom:shift]]." }
+                  ] }
+                """);
+            java.nio.file.Files.writeString(dir.resolve("help/concept_shift.json"), """
+                { "concept": "prolom:shift", "title": "Сдвиг", "keywords": "shift",
+                  "body": [ { "p": "Сдвиг переводит Двигатель на следующий слой. Сначала проба, потом сам сдвиг. Нужен ровный [[help:prolom:flow|поток]]." } ] }
                 """);
             java.nio.file.Files.writeString(dir.resolve("stages/diamond.json"), """
                 { "name": "Diamond age", "order": 2, "advancement": "minecraft:end/kill_dragon", "hint": "Defeat the Ender Dragon to unlock",
@@ -3813,6 +3828,13 @@ final class AutoTest {
      * Строки {@code [help]} о карточке: раздел, счётчики, страницы справки по порядку и их текст.
      * @param expect "info" — сведения JEI обязательны, "own" — первой идёт наша страница, "none" — справки нет
      */
+    private static void conceptSearchLog(String query, String id) {
+        List<Stack> list = works.repka.rysindex.runtime.SearchService.results().stacks;
+        boolean found = false;
+        for (Stack st : list) found |= st instanceof works.repka.rysindex.model.ConceptRes c && c.id().toString().equals(id);
+        RYSIndex.LOG.info("[help] {} поиск «{}»: найдено {}, всего в ответе {}", found ? "PASS" : "FAIL", query, id, list.size());
+    }
+
     private static void helpLog(String tag, String expect) {
         if (!(mc().screen instanceof RecipeScreen rs)) {
             RYSIndex.LOG.info("[help] FAIL {}: карточка не открыта ({})", tag, mc().screen);
@@ -3915,6 +3937,32 @@ final class AutoTest {
         step("help: none", () -> helpOpen(helpNone(), false), 20);
         step("help: none log", () -> helpLog("без справки", "none"), 1);
         shot("help_none");
+        // понятия без предмета (0.3.14, задача 8.6): поиск находит, ядро открывает по id, ссылка ведёт к другому понятию
+        step("help: concept search", () -> {
+            mc().setScreen(new InventoryScreen(mc().player));
+            Overlay.setSearch("поток");
+        }, 12);
+        step("help: concept search log", () -> conceptSearchLog("поток", "prolom:flow"), 1);
+        shot("help_concept_search");
+        step("help: concept search kw", () -> Overlay.setSearch("shift"), 10);
+        step("help: concept search kw log", () -> conceptSearchLog("shift", "prolom:shift"), 1);
+        step("help: concept open", () -> {
+            Overlay.setSearch("");
+            ResourceLocation flow = ResourceLocation.fromNamespaceAndPath("prolom", "flow");
+            RYSIndex.LOG.info("[help] понятие через ядро: есть {}, название {}", works.repka.ryscore.links.HelpPages.exists(flow), works.repka.ryscore.links.HelpPages.title(flow));
+            if (!works.repka.ryscore.links.HelpPages.open(flow)) RYSIndex.LOG.info("[help] FAIL понятие «Поток»: HelpPages.open ответил ложью");
+        }, 20);
+        step("help: concept open log", () -> helpLog("понятие «Поток»", "own"), 1);
+        shot("help_concept_flow");
+        step("help: concept link", () -> {
+            if (!(mc().screen instanceof RecipeScreen rs) || rs.placed().isEmpty()) return;
+            // под абзацем со ссылкой [[help:prolom:shift]] лежит значок «Сдвига»: щелчок по нему открывает его страницу
+            works.repka.rysindex.model.Stack shift = works.repka.rysindex.content.HelpContent.concept(ResourceLocation.fromNamespaceAndPath("prolom", "shift"));
+            if (shift == null) RYSIndex.LOG.info("[help] FAIL понятия «Сдвиг» нет в снимке");
+            else RecipeScreen.open(shift, Lookup.Mode.RECIPES);
+        }, 20);
+        step("help: concept link log", () -> helpLog("понятие «Сдвиг»", "own"), 1);
+        shot("help_concept_shift");
         // узкое окно: сжатая база, текст переносится так же
         step("help: narrow", () -> {
             mc().setScreen(null);

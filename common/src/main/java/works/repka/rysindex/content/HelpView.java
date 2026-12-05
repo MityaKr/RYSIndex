@@ -18,7 +18,8 @@ import works.repka.ryscore.theme.Theme;
 
 /**
  * Страница справки из JSON. Блоки: {@code p} (абзац), {@code warn} (предупреждение), {@code items} (ряд предметов).
- * В тексте работают ссылки {@code [[item:id]]} (название предмета, сам предмет показывается под абзацем)
+ * В тексте работают ссылки {@code [[item:id]]} (название предмета, сам предмет показывается под абзацем),
+ * {@code [[help:id]]} (понятие, 0.3.14: название и значок страницы под абзацем, щелчок открывает её)
  * и {@code [[что-угодно|подпись]]}. Рисует {@link HelpPage}.
  */
 public final class HelpView implements RecipeView {
@@ -105,6 +106,13 @@ public final class HelpView implements RecipeView {
                     Stack s = ing.options.get(0);
                     if (label == null) shown = s.name().getString();
                     if (mentioned.stream().noneMatch(x -> x.same(s))) mentioned.add(s);
+                }
+            } else if (kind.equals("help")) {
+                ResourceLocation rl = ResourceLocation.tryParse(target.trim());
+                works.repka.rysindex.model.ConceptRes c = rl == null ? null : HelpContent.concept(rl);
+                if (c != null) {
+                    if (label == null) shown = c.name().getString();
+                    if (mentioned.stream().noneMatch(x -> x.same(c))) mentioned.add(c);
                 }
             }
             out.add(new HelpPage.Span(shown, HelpPage.Tone.LINK));
