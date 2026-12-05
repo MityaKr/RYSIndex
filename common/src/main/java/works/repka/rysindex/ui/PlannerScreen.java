@@ -108,6 +108,7 @@ public final class PlannerScreen extends ScaledScreen {
         int tx = px + PAD;
         tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.tab"), false, mx, my, this::backToTree) + 2;
         tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.plan"), true, mx, my, () -> {}) + 2;
+        tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my, () -> RateScreen.open(target)) + 2;
         TreeScreen.compareTab(g, theme, hits, tx, ty, planner.tree.root.options != null && planner.tree.root.options.size() > 1, mx, my, () -> CompareScreen.open(target));
 
         // --- режимы ---

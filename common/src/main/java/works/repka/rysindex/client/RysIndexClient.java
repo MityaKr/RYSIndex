@@ -125,6 +125,7 @@ public final class RysIndexClient {
         works.repka.rysindex.runtime.Groups.reload(manager);
         works.repka.rysindex.runtime.Stages.reload(manager);
         works.repka.rysindex.content.HelpContent.reload(manager);
+        works.repka.rysindex.content.RateGoals.reload(manager);
         works.repka.rysindex.runtime.RecipeDefaults.reload(manager);
         Indexer.invalidateLanguages();
         if (Minecraft.getInstance().level != null) indexDelay = 2;

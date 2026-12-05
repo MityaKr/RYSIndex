@@ -294,6 +294,10 @@ final class AutoTest {
             buildHelp();
             return;
         }
+        if ("rate".equals(System.getProperty("rysindex.autotest"))) {
+            buildRate();
+            return;
+        }
         if ("matrix".equals(System.getProperty("rysindex.autotest"))) {
             buildMatrix();
             return;
@@ -3892,6 +3896,98 @@ final class AutoTest {
             if (!any) return item;
         }
         return Items.STICK;
+    }
+
+    // ---- калькулятор темпа (0.3.15, задача 8.8): расчёт на рецептах игры, вкладки, отчёт, темп вручную ----
+
+    private static void buildRate() {
+        step("rate: setup", () -> {
+            Overlay.setSearch("");
+            ThemeManager.select("ryscore:slate");
+            stripWindow(1280, 800);
+            mc().setScreen(null);
+        }, 10);
+        // железо: рецепт с временем (печь или доменная печь), машин = целое вверх от темпа
+        step("rate: iron", () -> works.repka.rysindex.ui.RateScreen.open(new ItemRes(new ItemStack(Items.IRON_INGOT)), 12), 5);
+        step("rate: iron ready", AutoTest::rateReady, () -> rateTimed(Items.IRON_INGOT, 12), 5);
+        shot("rate_tree");
+        step("rate: select", () -> rateScreen().selectForTest(net.minecraft.world.item.Items.IRON_INGOT), 4);
+        shot("rate_step");
+        step("rate: machines tab", () -> rateScreen().showTab(1), 4);
+        shot("rate_machines");
+        step("rate: report tab", () -> rateScreen().showTab(2), 4);
+        shot("rate_report");
+        step("rate: report file", () -> {
+            java.nio.file.Path md = works.repka.rysindex.runtime.RateReport.write(rateScreen().calc());
+            boolean ok = md != null && java.nio.file.Files.isRegularFile(md)
+                && java.nio.file.Files.isRegularFile(md.resolveSibling(md.getFileName().toString().replace(".md", ".json")));
+            RYSIndex.LOG.info("[rate] {} отчёт в файл: {}", ok ? "PASS" : "FAIL", md);
+        }, 2);
+        // поршень: крафт без времени, машины не считаются, пока не задан темп вручную
+        step("rate: piston", () -> works.repka.rysindex.ui.RateScreen.open(new ItemRes(new ItemStack(Items.PISTON)), 6), 5);
+        step("rate: piston ready", AutoTest::rateReady, () -> {
+            works.repka.rysindex.runtime.RateCalc c = rateScreen().calc();
+            boolean untimed = c.result() != null && c.result().untimed.contains(Items.PISTON);
+            RYSIndex.LOG.info("[rate] {} поршень без времени в списке без машин: {}", untimed ? "PASS" : "FAIL", untimed);
+            works.repka.rysindex.runtime.RateCalc.Info i = c.info(Items.PISTON);
+            String key = i == null ? null : i.prefKey();
+            if (key == null) {
+                RYSIndex.LOG.info("[rate] FAIL у поршня нет ключа настройки");
+                return;
+            }
+            works.repka.rysindex.runtime.RatePrefs.get().step(key).manual = 4.0;
+            c.resolve();
+            works.repka.rysindex.runtime.RateModel.Step st = c.result().step(Items.PISTON);
+            boolean ok = st != null && st.counted() && st.machines == 2 && Math.abs(st.exact - 1.5) < 1e-6;
+            RYSIndex.LOG.info("[rate] {} темп вручную 4 в минуту на 6 в минуту: машин {} (точно {})", ok ? "PASS" : "FAIL",
+                st == null ? -1 : st.machines, st == null ? -1 : st.exact);
+            rateScreen().selectForTest(Items.PISTON);
+        }, 5);
+        shot("rate_manual");
+        step("rate: piston reset", () -> {
+            works.repka.rysindex.runtime.RateCalc.Info i = rateScreen().calc().info(Items.PISTON);
+            if (i != null && i.prefKey() != null) works.repka.rysindex.runtime.RatePrefs.get().steps.remove(i.prefKey());
+            works.repka.rysindex.runtime.RatePrefs.save();
+        }, 2);
+        // узкое окно: та же раскладка в сжатой базе не ломается
+        step("rate: narrow", () -> {
+            mc().setScreen(null);
+            stripWindow(960, 540);
+        }, 10);
+        step("rate: narrow open", () -> works.repka.rysindex.ui.RateScreen.open(new ItemRes(new ItemStack(Items.IRON_INGOT)), 12), 5);
+        step("rate: narrow ready", AutoTest::rateReady, () -> {}, 5);
+        shot("rate_narrow");
+        step("rate: restore", () -> {
+            mc().setScreen(null);
+            stripWindow(1280, 800);
+            RYSIndex.LOG.info("[rate] DONE");
+        }, 5);
+        step("quit", () -> mc().stop(), 0);
+    }
+
+    private static works.repka.rysindex.ui.RateScreen rateScreen() {
+        return (works.repka.rysindex.ui.RateScreen) mc().screen;
+    }
+
+    private static boolean rateReady() {
+        return mc().screen instanceof works.repka.rysindex.ui.RateScreen rs && rs.calc().ready();
+    }
+
+    /** Шаг с временем: машин столько, сколько даёт счёт по времени рецепта. */
+    private static void rateTimed(net.minecraft.world.item.Item item, double perMinute) {
+        works.repka.rysindex.runtime.RateCalc c = rateScreen().calc();
+        works.repka.rysindex.runtime.RateCalc.Info i = c.info(item);
+        works.repka.rysindex.runtime.RateModel.Step st = c.result() == null ? null : c.result().step(item);
+        if (i == null || i.option == null || st == null) {
+            RYSIndex.LOG.info("[rate] FAIL у {} нет шага с рецептом", item);
+            return;
+        }
+        int ticks = i.option.recipe.ticks();
+        double out = st.proc == null ? 0 : st.proc.out(item);
+        double expect = ticks > 0 && out > 0 ? perMinute / (1200.0 / ticks * out) : Double.NaN;
+        boolean ok = ticks > 0 && Math.abs(st.exact - expect) < 1e-6 && st.machines == (int) Math.ceil(expect - 1e-6);
+        RYSIndex.LOG.info("[rate] {} {}: рецепт {} ({} тиков, выход {}), машин {} (точно {}), всего машин {}, сырья снаружи {}",
+            ok ? "PASS" : "FAIL", item, i.option.category.id, ticks, out, st.machines, st.exact, c.result().machines, c.result().outside.size());
     }
 
     private static void buildHelp() {

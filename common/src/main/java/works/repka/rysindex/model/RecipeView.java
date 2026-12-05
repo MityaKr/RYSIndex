@@ -82,6 +82,12 @@ public interface RecipeView {
         return 0;
     }
 
+    /** Машина сама считает свой темп (ступени, модули, присадки): контракт ядра {@code rate.RateSource}, иначе null. */
+    @Nullable
+    default works.repka.ryscore.rate.RateSource rateSource() {
+        return null;
+    }
+
     /** Это рецепт, который игрок выполняет сам (крафт, плавка, машина), а не источник вроде дропа с моба. */
     default boolean isCrafting() {
         return true;

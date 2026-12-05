@@ -205,6 +205,7 @@ public final class CompareScreen extends ScaledScreen {
         tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.tab"), false, mx, my, this::backToTree) + 2;
         tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.plan"), false, mx, my,
             () -> PlannerScreen.open(target, parent instanceof TreeScreen ts ? ts.route(true) : null)) + 2;
+        tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my, () -> RateScreen.open(target)) + 2;
         Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.compare"), true, mx, my, () -> {});
 
         Stack hover = null;

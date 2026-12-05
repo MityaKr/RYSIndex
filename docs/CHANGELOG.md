@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.15 (05.12.2026)
+
+* Калькулятор темпа: новое окно рядом с «Планом» (вкладка «Темп» в дереве крафта, планировщике и сравнении). Задаёте темп выхода в минуту, час или секунду, окно показывает дерево процессов с темпом каждого шага, нужное число машин, их загрузку, вращение и энергию, сырьё снаружи, контуры побочных выходов и отходы. Для каждого шага можно выбрать рецепт, ступень, модули и присадки машины, задать темп вручную рецептам без времени или отметить «беру готовым». Вкладка «Отчёт» копирует таблицу или пишет её в `config/rysindex/reports` (`.md` и `.json`). Сборка может дать готовые цели и темп рецептов файлами `rysindex_rates` (см. `09-data-formats.md`). Машины RYSMachines видны со своими ступенями и модулями. Нужен RYSCore 1.25.0 или новее.
+* EN: Rate calculator: a new window next to the planner (a "Rate" tab in the craft tree, planner and compare). Set an output rate per minute, hour or second, and the window shows the process tree with each step's rate, the number of machines, their load, rotation and energy, raw inputs, byproduct loops and waste. Each step lets you pick the recipe, machine stage, modules and boosts, set a manual rate for recipes without time, or mark it "bring ready". The "Report" tab copies the table or writes it to `config/rysindex/reports` (`.md` and `.json`). Packs can provide ready goals and recipe rates with `rysindex_rates` files. RYSMachines machines show their stages and modules. Requires RYSCore 1.25.0 or newer.
+
 ## 0.3.14 (05.12.2026)
 
 * Страницы справки без предмета, «понятия»: файл справки с полем `concept` становится отдельной записью списка со своим значком. Поиск находит его по названию и словам страницы, щелчок открывает справку, ссылка `[[help:id]]` на другой странице ведёт к нему. Книга и другие моды открывают понятие по id через ядро (`HelpPages`). Нужен RYSCore 1.24.0 или новее.

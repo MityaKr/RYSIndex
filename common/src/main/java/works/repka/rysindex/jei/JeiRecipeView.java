@@ -50,6 +50,19 @@ public final class JeiRecipeView<T> implements RecipeView {
     /** Ответ обработчика переноса: сам рисует на рецепте, чего не хватает. */
     private IRecipeTransferError transferError;
 
+    private works.repka.ryscore.rate.RateSource rateSource;
+    private boolean rateRead;
+
+    @Override
+    @Nullable
+    public works.repka.ryscore.rate.RateSource rateSource() {
+        if (!rateRead) {
+            rateRead = true;
+            rateSource = works.repka.ryscore.rate.RateSources.of(recipe);
+        }
+        return rateSource;
+    }
+
     public JeiRecipeView(JeiBridge bridge, IRecipeCategory<T> category, T recipe, IFocusGroup focus) {
         this.bridge = bridge;
         this.category = category;
