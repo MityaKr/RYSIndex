@@ -172,9 +172,9 @@ public final class RateScreen extends ScaledScreen {
         stepperY = by;
         Kit.stepper(g, t, hits, stepperX, by, 84, RateCalc.num(calc.perMinute() / unit.toMinute), mx, my,
             () -> step(-1), () -> step(1));
-        // цели сборки
+        // цели сборки и готовые темпы рецептов, где этот предмет вход
         int gx = stepperX - 8;
-        List<RateGoals.Goal> goals = RateGoals.goalsFor(target);
+        List<RateGoals.Goal> goals = goals();
         float titleX = iconX + 30;
         for (int i = goals.size() - 1; i >= 0; i--) {
             RateGoals.Goal goal = goals.get(i);
@@ -187,6 +187,53 @@ public final class RateScreen extends ScaledScreen {
             gx -= 3;
         }
         Kit.headerText(g, t, target.name().getString(), title.getString(), titleX, py, gx - 8 - titleX);
+    }
+
+    private @Nullable List<RateGoals.Goal> goals;
+
+    /** Кнопки целей шапки: считаются один раз на окно. */
+    private List<RateGoals.Goal> goals() {
+        if (goals == null) goals = goalsFor(calc.target);
+        return goals;
+    }
+
+    /**
+     * Цели для предмета: цели сборки ({@code rysindex_rates}) и готовые темпы входов рецептов, которые этот предмет
+     * тратят и отвечают контрактом ядра {@code RateSource.rateGoals()} (у цели с нормой RYSMachines «Удержание» и
+     * «Рывок»). Рецепты берутся из «Использований» предмета. Цель с той же подписью и тем же темпом не повторяется.
+     */
+    static List<RateGoals.Goal> goalsFor(Stack target) {
+        List<RateGoals.Goal> out = new ArrayList<>(RateGoals.goalsFor(target));
+        List<works.repka.rysindex.runtime.Lookup.Group> uses;
+        try {
+            uses = works.repka.rysindex.runtime.Lookup.find(target, works.repka.rysindex.runtime.Lookup.Mode.USES);
+        } catch (RuntimeException e) {
+            works.repka.rysindex.RYSIndex.LOG.warn("Rate goals of recipes not found for {}", target.id(), e);
+            return out;
+        }
+        for (works.repka.rysindex.runtime.Lookup.Group g : uses) {
+            for (works.repka.rysindex.model.RecipeView r : g.recipes()) {
+                List<RateSource.Goal> found;
+                RateSource src;
+                try {
+                    src = r.rateSource();
+                    found = src == null ? List.of() : src.rateGoals();
+                } catch (RuntimeException e) {
+                    // чужой источник не ломает калькулятор
+                    continue;
+                }
+                for (RateSource.Goal goal : found) {
+                    Stack s = goal.item() != null ? works.repka.rysindex.model.ItemRes.of(goal.item())
+                        : goal.fluid() != null ? new FluidRes(goal.fluid(), 1000) : null;
+                    if (s == null || !s.key().equals(target.key()) || !(goal.perMinute() > 0)) continue;
+                    String title = goal.title().getString();
+                    boolean dup = false;
+                    for (RateGoals.Goal o : out) dup |= o.title().getString().equals(title) && Math.abs(o.perMinute() - goal.perMinute()) < 1e-6;
+                    if (!dup) out.add(new RateGoals.Goal(src.rateId() + "#" + out.size(), target, goal.perMinute(), goal.title()));
+                }
+            }
+        }
+        return out;
     }
 
     private void bar(GuiGraphics g, Theme t, int mx, int my) {
