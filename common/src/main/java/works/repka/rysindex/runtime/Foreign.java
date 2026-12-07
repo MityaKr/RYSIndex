@@ -132,6 +132,16 @@ public final class Foreign {
         }
 
         /**
+         * Перенос рецепта игры обработчиком мода, чьё окно открыто: терминал берёт предметы из своей сети.
+         * @return null, если своего обработчика у окна нет и рецепт раскладываем мы
+         */
+        @Nullable
+        default works.repka.rysindex.model.RecipeView.Transfer transfer(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                net.minecraft.world.item.crafting.RecipeHolder<?> recipe, boolean max, boolean simulate) {
+            return null;
+        }
+
+        /**
          * Положить ресурс в фильтр окна без перетаскивания (Shift+клик, quickMove в JEI).
          * @return true, если положен
          */

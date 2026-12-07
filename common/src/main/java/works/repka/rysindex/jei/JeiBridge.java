@@ -664,6 +664,53 @@ public final class JeiBridge implements Foreign.Source {
         }
     }
 
+    /** Рецепт раскладкой JEI для переноса: проверка идёт раз в секунду, строить раскладку заново дорого. */
+    private record TransferView(IRecipeCategory<?> category, JeiRecipeView<?> view) {}
+
+    private final Map<net.minecraft.world.item.crafting.RecipeHolder<?>, TransferView> transferViews =
+        new java.util.LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<net.minecraft.world.item.crafting.RecipeHolder<?>, TransferView> eldest) {
+                return size() > 64;
+            }
+        };
+
+    @Override
+    @Nullable
+    public RecipeView.Transfer transfer(net.minecraft.world.inventory.AbstractContainerMenu menu,
+            net.minecraft.world.item.crafting.RecipeHolder<?> recipe, boolean max, boolean simulate) {
+        TransferView known = transferViews.get(recipe);
+        IRecipeCategory<?> category = known != null ? known.category() : transferCategory(recipe);
+        if (category == null || !modHandles(menu, category)) return null;
+        JeiRecipeView<?> view = known != null ? known.view() : transferView(category, recipe);
+        if (view == null) return null;
+        if (known == null) transferViews.put(recipe, new TransferView(category, view));
+        return view.transfer(menu, max, simulate);
+    }
+
+    /** Категория рецепта игры в JEI называется как его тип: minecraft:crafting, minecraft:smelting. */
+    @Nullable
+    private IRecipeCategory<?> transferCategory(net.minecraft.world.item.crafting.RecipeHolder<?> recipe) {
+        ResourceLocation uid = net.minecraft.core.registries.BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
+        return uid != null && categoryByUid(uid) instanceof JeiCategory jc ? jc.category : null;
+    }
+
+    /** Окно обслуживает обработчик мода, а не штатный обработчик JEI ({@link works.repka.rysindex.runtime.TransferPolicy}). */
+    private <C extends net.minecraft.world.inventory.AbstractContainerMenu, R> boolean modHandles(C menu, IRecipeCategory<R> c) {
+        return runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, c)
+            .filter(h -> works.repka.rysindex.runtime.TransferPolicy.byMod(menu.getClass().getName(), h.getClass().getName())).isPresent();
+    }
+
+    /** Рецепт раскладкой JEI или null, если JEI такой рецепт не показывает. */
+    @Nullable
+    private <R> JeiRecipeView<R> transferView(IRecipeCategory<R> c, Object recipe) {
+        Class<? extends R> type = c.getRecipeType().getRecipeClass();
+        if (!type.isInstance(recipe)) return null;
+        R r = type.cast(recipe);
+        if (!c.isHandled(r)) return null;
+        return new JeiRecipeView<>(this, c, r, runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
+    }
+
     private <C extends net.minecraft.world.inventory.AbstractContainerMenu, R> boolean hasTransferHandler(C menu, IRecipeCategory<R> c) {
         return runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, c).isPresent();
     }

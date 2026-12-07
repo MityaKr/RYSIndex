@@ -305,6 +305,7 @@
   "rysindex.status.head": "%s of %s",
   "rysindex.status.all.inventory": "Everything is in your inventory",
   "rysindex.status.all.network": "Everything is in the network",
+  "rysindex.status.all.terminal": "Everything is in the terminal or your inventory",
   "rysindex.status.have.inventory": "in your inventory",
   "rysindex.status.have.network": "in the network",
   "rysindex.status.missing": "missing: %s",

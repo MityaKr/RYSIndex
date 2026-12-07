@@ -353,6 +353,10 @@ public final class NativeRecipe implements RecipeView {
         if (Minecraft.getInstance().player == null) return Transfer.UNSUPPORTED;
         Transfer ae2 = works.repka.rysindex.runtime.Ae2Terminal.transfer(screen.getMenu(), holder, inputs, outputs, simulate);
         if (ae2 != null) return ae2;
+        // терминал другого мода: его обработчик видит сеть, а клики только инвентарь
+        works.repka.rysindex.runtime.Foreign.Source foreign = works.repka.rysindex.runtime.Foreign.get();
+        Transfer window = foreign == null || holder == null ? null : foreign.transfer(screen.getMenu(), holder, max, simulate);
+        if (window != null) return window.byWindow();
         return ClickTransfer.transfer(this, screen, max, simulate);
     }
 }

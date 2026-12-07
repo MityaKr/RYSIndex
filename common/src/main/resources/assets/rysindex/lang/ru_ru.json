@@ -305,6 +305,7 @@
   "rysindex.status.head": "%s из %s",
   "rysindex.status.all.inventory": "Всё есть в инвентаре",
   "rysindex.status.all.network": "Всё есть в сети",
+  "rysindex.status.all.terminal": "Всё есть в терминале или инвентаре",
   "rysindex.status.have.inventory": "есть в инвентаре",
   "rysindex.status.have.network": "есть в сети",
   "rysindex.status.missing": "не хватает: %s",

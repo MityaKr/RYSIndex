@@ -1426,7 +1426,7 @@ public final class RecipeScreen extends ScaledScreen {
             if (plate > 0) t.plate(g, rx - plate, ry - plate, r.width() + plate * 2, r.height() + plate * 2);
             Placed row = new Placed(r, rx, ry, innerX, rowY, innerW, rowH);
             // подсветка нехватки в ячейках только пока курсор над «+» этого рецепта, как в JEI
-            works.repka.rysindex.content.NativeRecipe.missingBadges = overPlus(row, mx, my);
+            works.repka.rysindex.content.NativeRecipe.missingBadges = overPlus(row, mx, my) && !windowCounts(r);
             try {
                 r.render(g, t, rx, ry, mx, my, partialTick);
             } catch (Throwable th) {
@@ -1522,6 +1522,12 @@ public final class RecipeScreen extends ScaledScreen {
     private int plusY(Placed row) {
         int centered = row.rowY + (row.rowH - BUTTON) / 2;
         return canGoal(row.recipe) ? Math.max(centered, row.rowY + BUTTON + BUTTON_GAP) : centered;
+    }
+
+    /** Наличие посчитал мод открытого окна (терминал со своей сетью): отметки по инвентарю тут врали бы. */
+    private boolean windowCounts(RecipeView r) {
+        Transfer tr = host == null ? null : transfers.get(r);
+        return tr != null && tr.window() && tr.applicable();
     }
 
     private static Kit.State stateOf(@Nullable Transfer tr) {
@@ -1929,14 +1935,6 @@ public final class RecipeScreen extends ScaledScreen {
         if (transferAge++ % 20 != 0 && !changed && !unknown) return;
         transferStale = false;
         for (Placed p : placed) {
-            try {
-                statuses.put(p.recipe, statusOf(p.recipe));
-                statusFails.ok(p.recipe);
-            } catch (Throwable t) {
-                // чужой рецепт споткнулся: сначала остаётся прежняя строка, после нескольких сбоев подряд «неизвестно»
-                if (statusFails.again(p.recipe)) statuses.put(p.recipe, unknownStatus());
-                else statuses.putIfAbsent(p.recipe, null);
-            }
             if (host != null) {
                 AbstractContainerScreen<?> acs = host;
                 try {
@@ -1946,6 +1944,16 @@ public final class RecipeScreen extends ScaledScreen {
                     // так же: прежний «+», после нескольких сбоев подряд погашен
                     if (transferFails.again(p.recipe) || !transfers.containsKey(p.recipe)) transfers.put(p.recipe, Transfer.UNSUPPORTED);
                 }
+            }
+            // после переноса: если наличие посчитал терминал, строка говорит его словами
+            try {
+                boolean all = windowCounts(p.recipe) && transfers.get(p.recipe).status() == Transfer.Status.OK;
+                statuses.put(p.recipe, all ? new Status(tr("rysindex.status.all.terminal"), "", Kit.State.FULL) : statusOf(p.recipe));
+                statusFails.ok(p.recipe);
+            } catch (Throwable t) {
+                // чужой рецепт споткнулся: сначала остаётся прежняя строка, после нескольких сбоев подряд «неизвестно»
+                if (statusFails.again(p.recipe)) statuses.put(p.recipe, unknownStatus());
+                else statuses.putIfAbsent(p.recipe, null);
             }
         }
         // ушедшие с экрана рецепты держатся до смены страницы или раздела: там оба кэша стираются целиком

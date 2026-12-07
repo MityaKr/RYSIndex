@@ -452,6 +452,11 @@ public final class JeiRecipeView<T> implements RecipeView {
         return transferTyped(screen.getMenu(), max, simulate);
     }
 
+    /** Перенос в меню без экрана: рецепт показываем мы, раскладывает обработчик мода (см. {@link JeiBridge#transfer}). */
+    Transfer transfer(AbstractContainerMenu menu, boolean max, boolean simulate) {
+        return transferTyped(menu, max, simulate);
+    }
+
     private <C extends AbstractContainerMenu> Transfer transferTyped(C menu, boolean max, boolean simulate) {
         Minecraft mc = Minecraft.getInstance();
         IRecipeLayoutDrawable<T> l = layout();

@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.17 (07.12.2026)
+
+* Кнопка «+» работает с терминалами, у которых свой перенос рецептов, например с терминалом хранилища Integrated Terminals: предметы берутся из сети, а не только из твоего инвентаря. Если всё для рецепта есть, об этом говорит строка под рецептом, и ячейки не краснеют зря.
+* EN: The "+" button works with terminals that have their own recipe transfer, such as the Integrated Terminals storage terminal: items come from the network, not only from your inventory. When everything for the recipe is there, the line under the recipe says so and slots no longer turn red for nothing.
+
 ## 0.3.16 (05.12.2026)
 
 * Калькулятор темпа: кнопки целей в шапке берут не только цели сборки, но и готовые темпы рецептов, которые тратят этот предмет или жидкость. У цели с нормой RYSMachines это «Удержание» (норма) и «Рывок» (сколько цель берёт на полном рывке): за два щелчка видно, сколько машин строить под каждый режим. Нужен RYSCore 1.26.0 или новее.

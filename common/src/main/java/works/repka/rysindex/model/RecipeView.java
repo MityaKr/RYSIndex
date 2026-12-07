@@ -109,7 +109,17 @@ public interface RecipeView {
     }
 
     /** Результат попытки переноса. */
-    record Transfer(Status status, @Nullable String message, List<net.minecraft.network.chat.Component> lines) {
+    /** @param window ответил мод открытого окна: наличие считал он (со своей сетью), а не мы по инвентарю */
+    record Transfer(Status status, @Nullable String message, List<net.minecraft.network.chat.Component> lines, boolean window) {
+        public Transfer(Status status, @Nullable String message, List<net.minecraft.network.chat.Component> lines) {
+            this(status, message, lines, false);
+        }
+
+        /** Тот же ответ, но от мода открытого окна. */
+        public Transfer byWindow() {
+            return new Transfer(status, message, lines, true);
+        }
+
         /** PARTIAL: перенести можно, но части ингредиентов нет или их придётся заказать. */
         public enum Status { OK, PARTIAL, MISSING, UNSUPPORTED }
 
