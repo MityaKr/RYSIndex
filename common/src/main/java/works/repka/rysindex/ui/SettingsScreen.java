@@ -1,7 +1,7 @@
 package works.repka.rysindex.ui;
 
 import works.repka.ryscore.dock.Dock;
-import works.repka.ryscore.ui.ScaledScreen;
+import works.repka.ryscore.ui.KeyedScreen;
 import works.repka.ryscore.ui.Draw;
 import works.repka.ryscore.ui.Icons;
 import works.repka.ryscore.ui.Kit;
@@ -22,7 +22,7 @@ import works.repka.ryscore.theme.Theme;
 import works.repka.ryscore.theme.ThemeManager;
 
 /** Настройки мода. Выглядят в текущей теме и применяются сразу. */
-public final class SettingsScreen extends ScaledScreen {
+public final class SettingsScreen extends KeyedScreen {
     private static final int ROW = 20;
     private static final int PAD = Kit.PAD;
 
@@ -284,7 +284,7 @@ public final class SettingsScreen extends ScaledScreen {
     }
 
     @Override
-    protected boolean onClick(double mx, double my, int button) {
+    protected boolean onPress(double mx, double my, int button) {
         if (hits.click(mx, my, button)) return true;
         if (mx < px || mx >= px + pw || my < py || my >= py + ph) onClose();
         return true;
@@ -297,8 +297,8 @@ public final class SettingsScreen extends ScaledScreen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int mods) {
-        if (key == GLFW.GLFW_KEY_ESCAPE || Minecraft.getInstance().options.keyInventory.matches(key, scan)) {
+    protected boolean onKey(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
             onClose();
             return true;
         }

@@ -1,6 +1,6 @@
 package works.repka.rysindex.ui;
 
-import works.repka.ryscore.ui.ScaledScreen;
+import works.repka.ryscore.ui.KeyedScreen;
 import works.repka.ryscore.ui.Draw;
 import works.repka.ryscore.ui.Kit;
 import works.repka.ryscore.ui.Loading;
@@ -28,7 +28,7 @@ import works.repka.ryscore.theme.ThemeManager;
  * Сравнение маршрутов: один предмет, несколько способов его получить, рядом и в одинаковых единицах.
  * Для каждого способа: сырьё, число шагов, время, энергия, побочные продукты и хватает ли запасов сейчас.
  */
-public final class CompareScreen extends ScaledScreen {
+public final class CompareScreen extends KeyedScreen {
     private static final int PAD = Kit.PAD;
     private static final int COL = 122;
 
@@ -309,7 +309,7 @@ public final class CompareScreen extends ScaledScreen {
     }
 
     @Override
-    protected boolean onClick(double mx, double my, int button) {
+    protected boolean onPress(double mx, double my, int button) {
         if (!done) return true;
         if (hits.click(mx, my, button)) return true;
         if (!over(mx, my, px, py, pw, ph)) onClose();
@@ -324,8 +324,8 @@ public final class CompareScreen extends ScaledScreen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int mods) {
-        if (key == GLFW.GLFW_KEY_ESCAPE || Keys.matches(Keys.BACK, key, scan) || Minecraft.getInstance().options.keyInventory.matches(key, scan)) {
+    protected boolean onKey(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_ESCAPE || Keys.matches(Keys.BACK, key, scan)) {
             onClose();
             return true;
         }

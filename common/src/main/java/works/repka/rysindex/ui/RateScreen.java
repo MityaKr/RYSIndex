@@ -14,9 +14,9 @@ import works.repka.ryscore.rate.RateSource;
 import works.repka.ryscore.theme.Theme;
 import works.repka.ryscore.theme.ThemeManager;
 import works.repka.ryscore.ui.Draw;
+import works.repka.ryscore.ui.KeyedScreen;
 import works.repka.ryscore.ui.Kit;
 import works.repka.ryscore.ui.Loading;
-import works.repka.ryscore.ui.ScaledScreen;
 import works.repka.ryscore.ui.Scroller;
 import works.repka.ryscore.ui.Type.Weight;
 import works.repka.rysindex.client.Keys;
@@ -37,7 +37,7 @@ import works.repka.rysindex.runtime.Units;
  * каждом шаге, что возить снаружи, контуры и отходы. Ступень, модули и присадки машин RYSMachines считает сама машина
  * (контракт ядра {@code rate.RateSource}). Окно открывается сразу, дерево считается порциями.
  */
-public final class RateScreen extends ScaledScreen {
+public final class RateScreen extends KeyedScreen {
     private static final int PAD = Kit.PAD;
     private static final int ROW = 20;
     private static final int SIDE = 150;
@@ -1028,7 +1028,7 @@ public final class RateScreen extends ScaledScreen {
     // ---------------------------------------------------------------- ввод
 
     @Override
-    protected boolean onClick(double mx, double my, int button) {
+    protected boolean onPress(double mx, double my, int button) {
         if (hits.click(mx, my, button)) return true;
         if (unitDrop.open) {
             unitDrop.close();
@@ -1051,9 +1051,9 @@ public final class RateScreen extends ScaledScreen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int mods) {
+    protected boolean onKey(int key, int scan, int mods) {
         if (unitDrop.keyPressed(key)) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE || Keys.matches(Keys.BACK, key, scan) || Minecraft.getInstance().options.keyInventory.matches(key, scan)) {
+        if (key == GLFW.GLFW_KEY_ESCAPE || Keys.matches(Keys.BACK, key, scan)) {
             onClose();
             return true;
         }

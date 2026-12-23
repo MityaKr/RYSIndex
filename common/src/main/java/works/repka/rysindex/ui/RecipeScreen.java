@@ -30,8 +30,8 @@ import works.repka.ryscore.theme.Theme;
 import works.repka.ryscore.theme.ThemeManager;
 import works.repka.ryscore.ui.Draw;
 import works.repka.ryscore.ui.Icons;
+import works.repka.ryscore.ui.KeyedScreen;
 import works.repka.ryscore.ui.Kit;
-import works.repka.ryscore.ui.ScaledScreen;
 import works.repka.ryscore.ui.Scroller;
 import works.repka.ryscore.ui.Type.Weight;
 
@@ -39,7 +39,7 @@ import works.repka.ryscore.ui.Type.Weight;
  * Карточка предмета, размеры из {@code design/CardV2.dc.html}. Числа в единицах интерфейса: половина пикселя макета.
  * История над карточкой, рейка категорий, шапка, вкладки, строка категории, рецепты со своей строкой наличия.
  */
-public final class RecipeScreen extends ScaledScreen {
+public final class RecipeScreen extends KeyedScreen {
     private static final int CARD_W = 260;
     private static final int RAIL_W = 28, RAIL_SLOT = 20, RAIL_GAP = 2, RAIL_PAD = 5;
     /** Левый край закладки рейки в теме с фаской: за фаской панели. */
@@ -2008,7 +2008,7 @@ public final class RecipeScreen extends ScaledScreen {
     }
 
     @Override
-    protected boolean onClick(double mx, double my, int button) {
+    protected boolean onPress(double mx, double my, int button) {
         if (Overlay.mouseClicked(this, mx, my, button)) return true;
         if (mentionsClick(mx, my, button)) return true;
         if (stationsOpen && over(mx, my, stationsPopup[0], stationsPopup[1], stationsPopup[2], stationsPopup[3])) {
@@ -2130,8 +2130,20 @@ public final class RecipeScreen extends ScaledScreen {
         return false;
     }
 
+    /** Печатают в поиске списка или в имени папки закладок. */
     @Override
-    public boolean keyPressed(int key, int scan, int mods) {
+    protected boolean typing() {
+        return Overlay.active(this) && Overlay.searchFocused();
+    }
+
+    /** Свои клавиши карточки (страницы, вкладки, закладка) главнее, если на такую же поставлен инвентарь. */
+    @Override
+    protected boolean shortcut(int key, int scan, int mods) {
+        return super.shortcut(key, scan, mods) || Keys.own(key, scan);
+    }
+
+    @Override
+    protected boolean onKey(int key, int scan, int mods) {
         if (Overlay.keyPressed(this, key, scan, mods)) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE && mentionsOpen >= 0) {
             closeMentions();
@@ -2230,7 +2242,7 @@ public final class RecipeScreen extends ScaledScreen {
     }
 
     @Override
-    public boolean charTyped(char c, int mods) {
+    protected boolean onChar(char c, int mods) {
         return Overlay.charTyped(this, c, mods);
     }
 

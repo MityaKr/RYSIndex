@@ -2,6 +2,11 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.18 (24.12.2026)
+
+* Клавиша инвентаря (E) во всех окнах делает то же, что Esc: в карточке рецепта сначала закрывает раскрытый список упоминаний, в калькуляторе темпа раскрытый список, потом само окно. Если её держать, окна не закрываются одно за другим. Работает и инвентарь на кнопке мыши. Нужен RYSCore 1.29.0 или новее.
+* EN: The inventory key (E) does the same as Esc in every window: in the recipe card it first closes the open mentions list, in the rate calculator an open dropdown, then the window. Holding it no longer closes windows one after another. The inventory bound to a mouse button works too. Requires RYSCore 1.29.0 or newer.
+
 ## 0.3.17 (07.12.2026)
 
 * Кнопка «+» работает с терминалами, у которых свой перенос рецептов, например с терминалом хранилища Integrated Terminals: предметы берутся из сети, а не только из твоего инвентаря. Если всё для рецепта есть, об этом говорит строка под рецептом, и ячейки не краснеют зря.

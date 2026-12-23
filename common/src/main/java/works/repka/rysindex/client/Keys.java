@@ -89,6 +89,15 @@ public final class Keys {
         return mapping != null && !mapping.isUnbound() && mapping.matches(keyCode, scanCode);
     }
 
+    /** Занята ли клавиша одним из действий RYSIndex. */
+    public static boolean own(int keyCode, int scanCode) {
+        for (KeyMapping k : new KeyMapping[] {RECIPES, USES, BOOKMARK, SEARCH, TOGGLE, THEME, BACK, TREE, HIDE, HIDE_QUERY, SAVE_SEARCH, COPY_ID,
+            NEXT_TAB, CLOSE_TAB, PREV_PAGE, NEXT_PAGE, PREV_CATEGORY, NEXT_CATEGORY, FORWARD, SHARE, CRAFT, SHOT}) {
+            if (matches(k, keyCode, scanCode)) return true;
+        }
+        return false;
+    }
+
     /** Нажата ли клавиша прямо сейчас. Работает и при открытом экране, где обычный isDown() молчит. */
     public static boolean isHeld(KeyMapping mapping) {
         if (forceLens && mapping == LENS) return true;
