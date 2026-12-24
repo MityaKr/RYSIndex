@@ -134,7 +134,7 @@ public final class RecipeScreen extends KeyedScreen {
 
     @Nullable
     private final Screen parent;
-    /** Станция под всеми окнами: из дерева, плана или сравнения перенос и заказ AE2 идут в неё. */
+    /** Станция под всеми окнами: из дерева, калькулятора темпа или сравнения перенос и заказ AE2 идут в неё. */
     @Nullable
     private final AbstractContainerScreen<?> host;
     private final Deque<Nav> history = new ArrayDeque<>();
@@ -209,14 +209,14 @@ public final class RecipeScreen extends KeyedScreen {
         this.nav = nav;
     }
 
-    /** Первый экран контейнера в цепочке родителей: карточка, дерево, план и сравнение ведут к нему. */
+    /** Первый экран контейнера в цепочке родителей: карточка, дерево, калькулятор темпа и сравнение ведут к нему. */
     @Nullable
     static AbstractContainerScreen<?> hostOf(@Nullable Screen screen) {
         for (int depth = 0; screen != null && depth < 32; depth++) {
             if (screen instanceof AbstractContainerScreen<?> acs) return acs;
             if (screen instanceof RecipeScreen rs) screen = rs.parent;
             else if (screen instanceof TreeScreen ts) screen = ts.backTarget();
-            else if (screen instanceof PlannerScreen ps) screen = ps.backTarget();
+            else if (screen instanceof RateScreen rs) screen = rs.backTarget();
             else if (screen instanceof CompareScreen cs) screen = cs.backTarget();
             else return null;
         }

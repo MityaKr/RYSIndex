@@ -704,6 +704,10 @@ final class AutoTest {
             buildWords();
             return;
         }
+        if ("tabs".equals(System.getProperty("rysindex.autotest"))) {
+            buildTabs();
+            return;
+        }
         if ("builds".equals(System.getProperty("rysindex.autotest"))) {
             buildBuilds();
             return;
@@ -872,9 +876,8 @@ final class AutoTest {
             var r = works.repka.rysindex.runtime.DevReports.run();
             RYSIndex.LOG.info("[autotest] отчёты: {}", r);
         }, 5);
-        step("planner", () -> works.repka.rysindex.ui.PlannerScreen.open(itemProp("rysindex.autotest.plan", "minecraft:comparator")), 12);
-        shot("planner");
-        step("planner fast", () -> mc().screen.mouseClicked(mc().screen.width / 2.0 - 110, 6 + 10 + 22 + 5, 0), 8);
+        step("rate", () -> works.repka.rysindex.ui.RateScreen.open(itemProp("rysindex.autotest.rate.item", "minecraft:comparator")), 12);
+        shot("rate");
         step("compare", () -> {
             mc().setScreen(null);
             works.repka.rysindex.ui.CompareScreen.open(itemProp("rysindex.autotest.compare", "minecraft:stick"));
@@ -2528,7 +2531,7 @@ final class AutoTest {
 
     /** Самородок в дереве, плане и кратчайшем пути берётся из слитка, а не из переплавки кирки (0.3.21). */
     private static void buildNugget() {
-        ItemRes target = itemProp("rysindex.autotest.plan", "minecraft:lantern");
+        ItemRes target = itemProp("rysindex.autotest.nugget", "minecraft:lantern");
         step("nugget: window", () -> stripWindow(1280, 800), 20);
         for (String own : new String[] {"iron_ingot", "iron_pickaxe"}) {
             step("nugget: give " + own, () -> {
@@ -2546,19 +2549,9 @@ final class AutoTest {
                 }
             }, 2);
         }
-        for (var mode : works.repka.rysindex.runtime.Planner.Mode.values()) {
-            var planner = new works.repka.rysindex.runtime.Planner[1];
-            step("nugget: plan " + mode, () -> {
-                planner[0] = new works.repka.rysindex.runtime.Planner(target);
-                planner[0].setMode(mode);
-            }, 2);
-            step("nugget: plan ready " + mode, () -> {
-                planner[0].advance();
-                return planner[0].ready();
-            }, () -> nuggetCheck("план " + mode, planner[0].tree), 2);
-        }
-        step("nugget: plan screen", () -> works.repka.rysindex.ui.PlannerScreen.open(target), 20);
-        shot("nugget_plan");
+        step("nugget: rate screen", () -> works.repka.rysindex.ui.RateScreen.open(target), 5);
+        step("nugget: rate ready", AutoTest::rateReady, () -> nuggetCheck("темп", rateScreen().calc().tree()), 2);
+        shot("nugget_rate");
         step("nugget: close", () -> mc().setScreen(null), 5);
         step("quit", () -> mc().stop(), 0);
     }
@@ -2572,6 +2565,91 @@ final class AutoTest {
             return;
         }
         RYSIndex.LOG.info("[nugget] FAIL {}: узла самородка нет", what);
+    }
+
+    // --- вкладки дерева без «Плана» (0.3.23): «Темп» берёт маршрут дерева, прежние цели на месте ---
+
+    private static void buildTabs() {
+        ItemRes torch = new ItemRes(new ItemStack(Items.TORCH)), pick = new ItemRes(new ItemStack(Items.IRON_PICKAXE));
+        java.nio.file.Path board = works.repka.rysindex.runtime.Config.dir().resolve(works.repka.rysindex.runtime.Profiles.file("board"));
+        String[] before = new String[1];
+        for (String lang : new String[] {"ru_ru", "en_us"}) {
+            step("tabs: " + lang, () -> {
+                stripWindow(1280, 800);
+                mc().getLanguageManager().setSelected(lang);
+                mc().reloadResourcePacks();
+            }, 40);
+            step("tabs: goals " + lang, () -> mc().getOverlay() == null && Indexer.state() == Indexer.State.READY
+                && mc().getLanguageManager().getSelected().equals(lang), () -> {
+                    parkMouse();
+                    mc().setScreen(null);
+                    command("clear @s");
+                    try {
+                        if (before[0] == null) before[0] = java.nio.file.Files.exists(board) ? java.nio.file.Files.readString(board) : "[]";
+                        // файл, каким его оставлял «План» 0.3.21: без маршрута; вторая цель из дерева
+                        java.nio.file.Files.writeString(board, "[{\"amount\": 1, \"item\": {\"id\": \"minecraft:torch\", \"count\": 1}},"
+                            + "{\"amount\": 3, \"item\": {\"id\": \"minecraft:piston\", \"count\": 1},"
+                            + "\"route\": {\"shortest\": true}}]");
+                    } catch (java.io.IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                    works.repka.rysindex.runtime.Board.reset();
+                    var goals = works.repka.rysindex.runtime.Board.goals();
+                    wordsCheck("прежние цели " + lang, goals.size() == 2 && goals.get(0).stack.same(torch) && goals.get(1).amount == 3, goals.size());
+                    works.repka.rysindex.ui.TreeScreen.open(pick);
+                }, 40);
+            step("tabs: goal trees " + lang, () -> works.repka.rysindex.runtime.Board.goals().stream().allMatch(g -> g.tree() != null),
+                () -> wordsCheck("деревья прежних целей " + lang, true, ""), 2);
+            // в узле железа другой рецепт: «Темп» должен открыться с ним же
+            step("tabs: choose " + lang, () -> {
+                var tree = buildsTree();
+                var iron = buildsNode(tree.root, Items.IRON_INGOT);
+                for (var o : iron.options) {
+                    if (!String.valueOf(o.recipe.id()).contains("blasting_raw_iron")) continue;
+                    tree.choose(iron, o.recipe);
+                    break;
+                }
+            }, 10);
+            shot("tabs_tree_" + lang);
+            step("tabs: click rate " + lang, () -> {
+                String first = net.minecraft.network.chat.Component.translatable("rysindex.tree.tab").getString();
+                float w = works.repka.ryscore.ui.Draw.labelWidth(first, 13, works.repka.ryscore.ui.Type.Weight.MEDIUM);
+                double x = (int) buildsField("px") + works.repka.ryscore.ui.Kit.PAD + w + 12 + 2 + 12;
+                double y = (int) buildsField("py") + works.repka.ryscore.ui.Kit.HEADER_H + works.repka.ryscore.ui.Kit.TABS_H / 2.0;
+                mc().screen.mouseClicked(works.repka.ryscore.ui.UiScale.toGui(x), works.repka.ryscore.ui.UiScale.toGui(y), 0);
+            }, 5);
+            step("tabs: rate " + lang, AutoTest::rateReady, () -> {
+                String id = buildsRecipe(buildsNode(rateScreen().calc().tree().root, Items.IRON_INGOT));
+                wordsCheck("«Темп» рецептами дерева " + lang, id.contains("blasting_raw_iron"), id);
+                try {
+                    // то же, что кнопка «Закрепить целью»
+                    var toggle = Overlay.class.getDeclaredMethod("toggleGoal", works.repka.rysindex.model.Stack.class);
+                    toggle.setAccessible(true);
+                    toggle.invoke(null, pick);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                wordsCheck("цель из «Темпа» " + lang, works.repka.rysindex.runtime.Board.contains(pick)
+                    && works.repka.rysindex.runtime.Board.goals().size() == 3, works.repka.rysindex.runtime.Board.goals().size());
+            }, 70);
+            shot("tabs_rate_" + lang);
+            step("tabs: back " + lang, () -> mc().screen.onClose(), 5);
+            step("tabs: compare " + lang, () -> {
+                wordsCheck("назад в дерево " + lang, mc().screen instanceof works.repka.rysindex.ui.TreeScreen, mc().screen);
+                works.repka.rysindex.ui.CompareScreen.open(new ItemRes(new ItemStack(Items.IRON_INGOT)));
+            }, 40);
+            shot("tabs_compare_" + lang);
+        }
+        step("tabs: restore", () -> {
+            mc().setScreen(null);
+            try {
+                java.nio.file.Files.writeString(board, before[0]);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            works.repka.rysindex.runtime.Board.reset();
+        }, 5);
+        step("quit", () -> mc().stop(), 0);
     }
 
     // --- построенные машины (0.3.22), поставщик AutoTestBuilds ---
@@ -3885,12 +3963,12 @@ final class AutoTest {
             }, 15);
             shot("ui_" + part.replace(':', '_'));
         }
-        step("ui: planner", () -> {
+        step("ui: rate", () -> {
             mc().setScreen(new InventoryScreen(mc().player));
-            works.repka.rysindex.ui.PlannerScreen.open(new ItemRes(new ItemStack(Items.PISTON)));
+            works.repka.rysindex.ui.RateScreen.open(new ItemRes(new ItemStack(Items.PISTON)));
         }, 2);
-        step("ui: planner state", () -> RYSIndex.LOG.info("[ui] план через 2 тика: экран {}", mc().screen.getClass().getSimpleName()), 30);
-        shot("ui_planner_done");
+        step("ui: rate state", () -> RYSIndex.LOG.info("[ui] темп через 2 тика: экран {}", mc().screen.getClass().getSimpleName()), 30);
+        shot("ui_rate_done");
         step("ui: compare", () -> {
             mc().setScreen(new InventoryScreen(mc().player));
             works.repka.rysindex.ui.CompareScreen.open(new ItemRes(new ItemStack(Items.STICK)));
@@ -3939,8 +4017,8 @@ final class AutoTest {
             works.repka.rysindex.ui.TreeScreen.open(new ItemRes(new ItemStack(Items.COMPARATOR)));
         }, 30);
         shot("design_tree");
-        step("design: plan", () -> works.repka.rysindex.ui.PlannerScreen.open(new ItemRes(new ItemStack(Items.PISTON))), 40);
-        shot("design_plan");
+        step("design: rate", () -> works.repka.rysindex.ui.RateScreen.open(new ItemRes(new ItemStack(Items.PISTON))), 40);
+        shot("design_rate");
         step("design: compare", () -> works.repka.rysindex.ui.CompareScreen.open(new ItemRes(new ItemStack(Items.STICK))), 40);
         shot("design_compare");
         step("design: settings", () -> mc().setScreen(new works.repka.rysindex.ui.SettingsScreen(null)), 10);

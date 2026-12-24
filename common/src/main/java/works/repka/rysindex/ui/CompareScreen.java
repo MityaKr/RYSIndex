@@ -59,8 +59,7 @@ public final class CompareScreen extends KeyedScreen {
 
     public static void open(Stack stack) {
         Minecraft mc = Minecraft.getInstance();
-        Screen parent = mc.screen instanceof PlannerScreen ps ? ps.backTarget() : mc.screen;
-        mc.setScreen(new CompareScreen(parent, stack));
+        mc.setScreen(new CompareScreen(mc.screen, stack));
     }
 
     /** Куда вернуться, минуя соседние вкладки. */
@@ -203,9 +202,8 @@ public final class CompareScreen extends KeyedScreen {
         Kit.divider(g, theme, px + 0.5f, ty + Kit.TABS_H - 0.5f, pw - 1);
         int tx = px + PAD;
         tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.tab"), false, mx, my, this::backToTree) + 2;
-        tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.plan"), false, mx, my,
-            () -> PlannerScreen.open(target, parent instanceof TreeScreen ts ? ts.route(true) : null)) + 2;
-        tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my, () -> RateScreen.open(target)) + 2;
+        tx += Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my,
+            () -> RateScreen.open(target, parent instanceof TreeScreen ts ? ts.route(true) : null)) + 2;
         Kit.sectionTab(g, theme, hits, tx, ty, Kit.TABS_H, tr("rysindex.tree.compare"), true, mx, my, () -> {});
 
         Stack hover = null;

@@ -94,9 +94,15 @@ public final class RateCalc {
     private int built;
 
     public RateCalc(Stack target, double perMinute) {
+        this(target, perMinute, null);
+    }
+
+    /** @param route маршрут дерева крафта: линия берёт рецепты, выбранные в дереве; null, если выбор по умолчанию */
+    public RateCalc(Stack target, double perMinute, @Nullable CraftTree.Route route) {
         this.target = target.withAmount(1);
         this.perMinute = Math.max(1e-6, perMinute);
         rebuild();
+        tree.apply(route);
     }
 
     // ---- состояние ----

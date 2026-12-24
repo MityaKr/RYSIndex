@@ -107,7 +107,7 @@ public final class TreeScreen extends KeyedScreen {
         return stack.id().toString();
     }
 
-    /** Маршрут этого дерева для плана и сравнения. */
+    /** Маршрут этого дерева для калькулятора темпа и сравнения. */
     CraftTree.Route route(boolean everyNode) {
         return tree.route(everyNode);
     }
@@ -281,8 +281,7 @@ public final class TreeScreen extends KeyedScreen {
             all = false;
             scroller.reset();
         }) + 2;
-        x += Kit.sectionTab(g, t, hits, x, y, Kit.TABS_H, tr("rysindex.tree.plan"), false, mx, my, () -> PlannerScreen.open(tree.root.stack, tree.route(true))) + 2;
-        x += Kit.sectionTab(g, t, hits, x, y, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my, () -> RateScreen.open(tree.root.stack)) + 2;
+        x += Kit.sectionTab(g, t, hits, x, y, Kit.TABS_H, tr("rysindex.rate.tab"), false, mx, my, () -> RateScreen.open(tree.root.stack, tree.route(true))) + 2;
         x += compareTab(g, t, hits, x, y, tree.ready() && tree.root.options != null && tree.root.options.size() > 1, mx, my, () -> CompareScreen.open(tree.root.stack)) + 2;
         // общая сумма по доске: вкладка есть, пока закреплена хоть одна цель
         if (!Board.goals().isEmpty()) {

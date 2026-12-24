@@ -64,15 +64,20 @@ public final class RateScreen extends KeyedScreen {
     private @Nullable List<String> tip;
     private int stepperX, stepperY;
 
-    private RateScreen(@Nullable Screen parent, Stack target, double perMinute) {
+    private RateScreen(@Nullable Screen parent, Stack target, double perMinute, @Nullable CraftTree.Route route) {
         super(Component.translatable("rysindex.rate.title"));
         this.parent = parent;
-        this.calc = new RateCalc(target, perMinute);
+        this.calc = new RateCalc(target, perMinute, route);
         this.unit = RateCalc.Unit.of(RatePrefs.get().unit);
     }
 
     /** Открыть калькулятор для предмета: последний темп игрока, первая цель сборки или 1 в минуту (жидкость 1000 мБ). */
     public static void open(Stack target) {
+        open(target, null);
+    }
+
+    /** То же с маршрутом дерева крафта: линия идёт теми же рецептами, что выбраны в дереве. */
+    public static void open(Stack target, @Nullable CraftTree.Route route) {
         Double last = RatePrefs.get().last.get(target.id().toString());
         double rate;
         if (last != null) rate = last;
@@ -80,13 +85,23 @@ public final class RateScreen extends KeyedScreen {
             List<RateGoals.Goal> goals = RateGoals.goalsFor(target);
             rate = !goals.isEmpty() ? goals.get(0).perMinute() : target instanceof FluidRes ? 1000 : 1;
         }
-        open(target, rate);
+        open(target, rate, route);
     }
 
     public static void open(Stack target, double perMinute) {
+        open(target, perMinute, null);
+    }
+
+    private static void open(Stack target, double perMinute, @Nullable CraftTree.Route route) {
         Minecraft mc = Minecraft.getInstance();
         Screen parent = mc.screen instanceof RateScreen rs ? rs.parent : mc.screen;
-        mc.setScreen(new RateScreen(parent, target, perMinute));
+        mc.setScreen(new RateScreen(parent, target, perMinute, route));
+    }
+
+    /** Куда вернуться. */
+    @Nullable
+    Screen backTarget() {
+        return parent;
     }
 
     /** Цель сборки по id ({@code rysindex_rates}): для ссылок из справки и книги. */

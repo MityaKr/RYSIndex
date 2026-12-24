@@ -2,6 +2,13 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.23 (24.12.2026)
+
+* Вкладки «План» больше нет, число машин считает «Темп»: та же цепочка, но с темпом в минуту, час или секунду, ступенями машин, модулями, тем, что возить снаружи, и отходами.
+* «Темп» из дерева и из сравнения открывается с рецептами, которые выбраны в дереве.
+* Цели, закреплённые раньше из «Плана», остаются на доске.
+* EN: The Plan tab is gone, the Rate window counts the machines: the same chain with a rate per minute, hour or second, machine stages, modules, what to bring from outside and waste. Opened from the tree or from Compare, it uses the recipes picked in the tree. Goals pinned earlier from the Plan stay on the board.
+
 ## 0.3.22 (24.12.2026)
 
 * Индекс знает, какие машины RYSMachines построила твоя команда. Построенная машина считается станцией, которая у тебя есть: дерево крафта берёт её процессы само, на рейке способов она с пометкой «Станция есть».

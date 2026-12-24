@@ -352,23 +352,43 @@ public final class Board {
         Path file = file();
         if (!Files.exists(file)) return;
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            JsonArray array = GSON.fromJson(r, JsonArray.class);
-            DynamicOps<JsonElement> ops = mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-            for (JsonElement e : array) {
-                JsonObject o = e.getAsJsonObject();
-                long amount = o.has("amount") ? o.get("amount").getAsLong() : 1;
-                CraftTree.Route route = o.has("route") ? CraftTree.Route.fromJson(o.getAsJsonObject("route")) : null;
-                ItemStack.CODEC.parse(ops, o.get("item")).result().ifPresent(s -> {
-                    if (s.isEmpty()) return;
-                    Goal goal = new Goal(new ItemRes(s), amount);
-                    goal.route = route;
-                    GOALS.add(goal);
-                });
-            }
+            read(GSON.fromJson(r, JsonArray.class), mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE), GOALS);
             goalsChanged();
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not read the goals board: {}", e.toString());
         }
+    }
+
+    /**
+     * Цели из файла доски. Формат один с первых версий: предмет, количество и маршрут, если цель закреплена из дерева.
+     * Цели, закреплённые из убранного в 0.3.23 окна «План», лежат там же без маршрута.
+     */
+    static void read(JsonArray array, DynamicOps<JsonElement> ops, List<Goal> goals) {
+        for (JsonElement e : array) {
+            JsonObject o = e.getAsJsonObject();
+            long amount = o.has("amount") ? o.get("amount").getAsLong() : 1;
+            CraftTree.Route route = o.has("route") ? CraftTree.Route.fromJson(o.getAsJsonObject("route")) : null;
+            ItemStack.CODEC.parse(ops, o.get("item")).result().ifPresent(s -> {
+                if (s.isEmpty()) return;
+                Goal goal = new Goal(new ItemRes(s), amount);
+                goal.route = route;
+                goals.add(goal);
+            });
+        }
+    }
+
+    static JsonArray write(List<Goal> goals, DynamicOps<JsonElement> ops) {
+        JsonArray array = new JsonArray();
+        for (Goal g : goals) {
+            ItemStack item = g.stack.item();
+            if (item.isEmpty()) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("amount", g.amount);
+            ItemStack.CODEC.encodeStart(ops, item).result().ifPresent(j -> o.add("item", j));
+            if (g.route != null && !g.route.isEmpty()) o.add("route", g.route.toJson());
+            if (o.has("item")) array.add(o);
+        }
+        return array;
     }
 
     public static void save() {
@@ -376,16 +396,7 @@ public final class Board {
         if (mc.level == null) return;
         try {
             DynamicOps<JsonElement> ops = mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-            JsonArray array = new JsonArray();
-            for (Goal g : GOALS) {
-                ItemStack item = g.stack.item();
-                if (item.isEmpty()) continue;
-                JsonObject o = new JsonObject();
-                o.addProperty("amount", g.amount);
-                ItemStack.CODEC.encodeStart(ops, item).result().ifPresent(j -> o.add("item", j));
-                if (g.route != null && !g.route.isEmpty()) o.add("route", g.route.toJson());
-                if (o.has("item")) array.add(o);
-            }
+            JsonArray array = write(GOALS, ops);
             Files.createDirectories(Config.dir());
             try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
                 GSON.toJson(array, w);

@@ -39,7 +39,7 @@ import works.repka.rysindex.model.RecipeView;
 import works.repka.rysindex.model.Stack;
 import works.repka.rysindex.runtime.CraftTree.Node;
 
-/** Какой рецепт дерево и план берут сами: самородки, блоки, переплавка инструментов. */
+/** Какой рецепт дерево и калькулятор темпа берут сами: самородки, блоки, переплавка инструментов. */
 class CraftTreeChoiceTest {
     private static final Category CRAFTING = category("minecraft:crafting"), SMELTING = category("minecraft:smelting"),
         WASHING = category("create:splashing"), MILL = category("rysmachines:machine/eod/ore_mill");
@@ -215,16 +215,6 @@ class CraftTreeChoiceTest {
         tree = tree(Items.LANTERN);
         tree.setShortest(true);
         assertRecipe("minecraft:iron_nugget", child(tree.root, Items.IRON_NUGGET));
-    }
-
-    @Test
-    void planModesDoNotMeltTools() {
-        smeltRaw();
-        Node nugget = child(tree(Items.LANTERN).root, Items.IRON_NUGGET);
-        for (Planner.Mode mode : List.of(Planner.Mode.FAST, Planner.Mode.CHEAP)) {
-            int best = Planner.pick(nugget, mode);
-            assertEquals("minecraft:iron_nugget", nugget.options.get(best).recipe.id().toString());
-        }
     }
 
     /** Прежние обычные случаи: кирка, палки, доски и чужой рецепт у предмета, который добывается в мире. */

@@ -23,7 +23,7 @@ neoForge {
             gameDirectory = project.file('run')
             systemProperty 'rysindex.autotest', project.findProperty('autotest') ?: 'default'
             programArguments.addAll '--width', '1280', '--height', '720'
-            if (project.findProperty('plan') != null) systemProperty 'rysindex.autotest.plan', project.findProperty('plan')
+            if (project.findProperty('nugget') != null) systemProperty 'rysindex.autotest.nugget', project.findProperty('nugget')
             if (project.findProperty('compare') != null) systemProperty 'rysindex.autotest.compare', project.findProperty('compare')
             if (project.findProperty('cats') != null) systemProperty 'rysindex.autotest.cats', project.findProperty('cats')
         }
