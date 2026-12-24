@@ -28,6 +28,7 @@
   "rysindex.recipe.xp": "%s опыта",
   "rysindex.transfer.hint": "Разложить ингредиенты по слотам (Shift: максимум)",
   "rysindex.transfer.missing": "Не хватает ингредиентов",
+  "rysindex.transfer.special": "Остались только зачарованные или названные предметы. Такие клади сам",
   "rysindex.transfer.too_small": "Сетка крафта слишком мала",
   "rysindex.transfer.cursor": "Сначала положи предмет с курсора",
   "rysindex.transfer.failed": "Не удалось разложить ингредиенты",

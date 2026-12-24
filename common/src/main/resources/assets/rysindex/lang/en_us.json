@@ -28,6 +28,7 @@
   "rysindex.recipe.xp": "%s XP",
   "rysindex.transfer.hint": "Move ingredients into the grid (Shift: as many as possible)",
   "rysindex.transfer.missing": "Not enough ingredients",
+  "rysindex.transfer.special": "Only enchanted or named items are left. Put those in yourself",
   "rysindex.transfer.too_small": "The crafting grid is too small",
   "rysindex.transfer.cursor": "Put down the item you are holding first",
   "rysindex.transfer.failed": "Could not move the ingredients",

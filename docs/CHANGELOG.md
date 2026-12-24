@@ -2,6 +2,15 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.30 (25.12.2026)
+
+* «+» и быстрый крафт больше не кладут в сетку зачарованные и названные предметы. Если остались только такие, подсказка скажет об этом: положи их сам. Повреждённые и заряженные берутся, только когда нет чистых.
+* В столе кузнеца зачарованный предмет по-прежнему ставится сам: чары остаются на нём.
+* Закладки, цели и настройки целы, даже если во время записи кончилось место на диске.
+* EN: "+" and quick craft no longer put enchanted or named items into the grid. If only those are left, the hint says so: put them in yourself. Damaged and charged items are taken only when there are no clean ones.
+* EN: The smithing table still takes an enchanted item by itself: it keeps its enchantments.
+* EN: Bookmarks, goals and settings stay intact even if the disk runs out of space while saving.
+
 ## 0.3.29 (24.12.2026)
 
 * Дерево: если годится любая порода дерева, берётся та, что у тебя есть, а без неё дуб. Раньше путь мог вести через акацию.

@@ -36,6 +36,16 @@ class PlayerFilesTest {
     }
 
     @Test
+    void failedTemporaryFileKeepsThePreviousFile() throws IOException {
+        Path file = dir.resolve("board.json");
+        PlayerFiles.write(file, new Gson(), List.of("a"));
+        // на месте временного файла папка: записать его нельзя, как при полном диске
+        Files.createDirectory(dir.resolve("board.json.tmp"));
+        assertThrows(IOException.class, () -> PlayerFiles.write(file, new Gson(), List.of("b")));
+        assertEquals("[\"a\"]", Files.readString(file), "рабочий файл не тронут");
+    }
+
+    @Test
     void unreadableFileIsSetAside() throws IOException {
         Path file = dir.resolve("bookmarks.json");
         Files.writeString(file, "{\"folders\":[{");

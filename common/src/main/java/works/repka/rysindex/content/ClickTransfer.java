@@ -20,7 +20,6 @@ import net.minecraft.world.item.ItemStack;
 import works.repka.rysindex.RYSIndex;
 import works.repka.rysindex.model.Ing;
 import works.repka.rysindex.model.RecipeView.Transfer;
-import works.repka.rysindex.model.Stack;
 
 /**
  * Перенос рецепта в слоты без серверной части мода.
@@ -76,17 +75,23 @@ public final class ClickTransfer {
         List<ItemStack> returning = new ArrayList<>();
         for (Slot t : targets) if (t.hasItem()) returning.add(t.getItem().copy());
 
+        // вход, чары и имя которого переходят на результат: основа в столе кузнеца
+        int carries = recipe.kind == NativeRecipe.Kind.SMITHING ? SmithingMenu.BASE_SLOT : -1;
+
         int batches = max ? 64 : 1;
         int needed = 0;
         for (Ing ing : plan) if (!ing.isEmpty()) needed++;
         if (needed == 0) return Transfer.UNSUPPORTED;
         if (max) {
             // сколько полных наборов можно собрать
-            batches = maxBatches(plan, kinds, avail, returning);
+            batches = maxBatches(plan, carries, kinds, avail, returning);
             if (batches < 1) batches = 1;
         }
-        int missing = countMissing(plan, kinds, avail.clone(), returning, batches);
-        if (missing > 0) return Transfer.missing("rysindex.transfer.missing");
+        if (countMissing(plan, carries, kinds, avail.clone(), returning, batches, false) > 0) {
+            // хватило бы, но только с зачарованным или названным: рецепт его сожжёт, пусть игрок решает сам
+            boolean special = countMissing(plan, carries, kinds, avail.clone(), returning, batches, true) == 0;
+            return Transfer.missing(special ? "rysindex.transfer.special" : "rysindex.transfer.missing");
+        }
         if (!menu.getCarried().isEmpty()) return Transfer.missing("rysindex.transfer.cursor");
         if (simulate) return Transfer.OK;
 
@@ -111,7 +116,7 @@ public final class ClickTransfer {
                 int left = Math.min(batches, 64);
                 int guard = 0;
                 while (left > 0 && guard++ < 40) {
-                    Slot source = findSource(sources, ing);
+                    Slot source = findSource(sources, ing, i == carries);
                     if (source == null) break;
                     int have = source.getItem().getCount();
                     int limit = Math.min(left, source.getItem().getMaxStackSize() - (target.hasItem() ? target.getItem().getCount() : 0));
@@ -174,38 +179,41 @@ public final class ClickTransfer {
         return (int) Math.round(Math.sqrt(grid.size()));
     }
 
-    private static boolean matches(Ing ing, ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        for (Stack o : ing.options) if (o.key() == stack.getItem()) return true;
-        return false;
-    }
-
-    private static Slot findSource(List<Slot> sources, Ing ing) {
+    private static Slot findSource(List<Slot> sources, Ing ing, boolean carries) {
         Slot best = null;
+        int bestRank = 0;
         for (Slot s : sources) {
-            if (!matches(ing, s.getItem())) continue;
-            // сначала расходуем неполные стеки
-            if (best == null || s.getItem().getCount() < best.getItem().getCount()) best = s;
+            int rank = SourcePick.rank(ing, s.getItem(), carries);
+            if (rank == SourcePick.NO) continue;
+            // сначала чистые предметы, среди равных расходуем неполные стеки
+            if (best == null || rank < bestRank || rank == bestRank && s.getItem().getCount() < best.getItem().getCount()) {
+                best = s;
+                bestRank = rank;
+            }
         }
         return best;
     }
 
-    private static int countMissing(List<Ing> plan, ItemStack[] kinds, int[] avail, List<ItemStack> returning, int batches) {
+    /** @param any считать и то, что сами мы не берём ({@link SourcePick#NO} из-за чар или имени) */
+    private static int countMissing(List<Ing> plan, int carries, ItemStack[] kinds, int[] avail, List<ItemStack> returning,
+                                    int batches, boolean any) {
         int[] ret = new int[returning.size()];
         for (int i = 0; i < ret.length; i++) ret[i] = returning.get(i).getCount();
         int missing = 0;
-        for (Ing ing : plan) {
+        for (int slot = 0; slot < plan.size(); slot++) {
+            Ing ing = plan.get(slot);
             if (ing.isEmpty()) continue;
+            boolean carry = slot == carries;
             int need = batches;
             for (int i = 0; i < kinds.length && need > 0; i++) {
-                if (avail[i] > 0 && matches(ing, kinds[i])) {
+                if (avail[i] > 0 && usable(ing, kinds[i], carry, any)) {
                     int take = Math.min(need, avail[i]);
                     avail[i] -= take;
                     need -= take;
                 }
             }
             for (int i = 0; i < ret.length && need > 0; i++) {
-                if (ret[i] > 0 && matches(ing, returning.get(i))) {
+                if (ret[i] > 0 && usable(ing, returning.get(i), carry, any)) {
                     int take = Math.min(need, ret[i]);
                     ret[i] -= take;
                     need -= take;
@@ -216,11 +224,15 @@ public final class ClickTransfer {
         return missing;
     }
 
-    private static int maxBatches(List<Ing> plan, ItemStack[] kinds, int[] avail, List<ItemStack> returning) {
+    private static boolean usable(Ing ing, ItemStack stack, boolean carries, boolean any) {
+        return any ? SourcePick.fits(ing, stack) : SourcePick.rank(ing, stack, carries) != SourcePick.NO;
+    }
+
+    private static int maxBatches(List<Ing> plan, int carries, ItemStack[] kinds, int[] avail, List<ItemStack> returning) {
         int lo = 0, hi = 64;
         while (lo < hi) {
             int mid = (lo + hi + 1) / 2;
-            if (countMissing(plan, kinds, avail.clone(), returning, mid) == 0) lo = mid;
+            if (countMissing(plan, carries, kinds, avail.clone(), returning, mid, false) == 0) lo = mid;
             else hi = mid - 1;
         }
         return lo;
