@@ -22,6 +22,12 @@ neoForge {
             programArguments.addAll '--width', (project.findProperty('winW') ?: '1280').toString(), '--height', (project.findProperty('winH') ?: '720').toString()
             if (project.findProperty('asyncFail') != null) systemProperty 'rysindex.test.asyncFail', 'true'
             if (project.findProperty('nugget') != null) systemProperty 'rysindex.autotest.nugget', project.findProperty('nugget')
+            // сценарий trees: -Ptrees=<предметы через запятую> [-Prates=…] [-Pdump] [-PtreeShots] [-PtreeTip=…]
+            if (project.findProperty('trees') != null) systemProperty 'rysindex.autotest.trees', project.findProperty('trees')
+            if (project.findProperty('rates') != null) systemProperty 'rysindex.autotest.rates', project.findProperty('rates')
+            if (project.hasProperty('dump')) systemProperty 'rysindex.autotest.dump', 'true'
+            if (project.hasProperty('treeShots')) systemProperty 'rysindex.autotest.treeShots', 'true'
+            if (project.findProperty('treeTip') != null) systemProperty 'rysindex.autotest.treeTip', project.findProperty('treeTip')
             if (project.findProperty('compare') != null) systemProperty 'rysindex.autotest.compare', project.findProperty('compare')
             if (project.findProperty('cats') != null) systemProperty 'rysindex.autotest.cats', project.findProperty('cats')
             // сценарий leak: -PleakSessions=5 -PleakMinutes=6 (сколько входов в мир и «минут» действий в каждом)

@@ -285,6 +285,12 @@ public final class RateCalc {
         }
     }
 
+    /** Вариант ингредиента, выбранный в дереве, с количеством из рецепта: у узла дерева оно всегда 1. */
+    static Stack perCraft(Ing ing, @Nullable Stack pick) {
+        if (pick != null) for (Stack o : ing.options) if (o.key().equals(pick.key())) return o;
+        return ing.options.get(0);
+    }
+
     private @Nullable RateModel.Proc proc(Info i, Map<Ing, Stack> picks, RatePrefs prefs) {
         CraftTree.Option option = i.option;
         if (option == null) return null;
@@ -305,7 +311,7 @@ public final class RateCalc {
         Map<Object, Double> ins = new LinkedHashMap<>();
         for (Ing ing : recipe.inputs()) {
             if (ing.isEmpty()) continue;
-            Stack s = picks.getOrDefault(ing, ing.options.get(0));
+            Stack s = perCraft(ing, picks.get(ing));
             ins.merge(s.key(), (double) Math.max(1, s.amount), Double::sum);
             info.putIfAbsent(s.key(), new Info(s.key(), s));
         }
@@ -424,7 +430,12 @@ public final class RateCalc {
         return null;
     }
 
+    /**
+     * Название машины шага. У машины из блоков это название категории: предмет её контроллера зовётся
+     * «Контроллер: …», и в узкой колонке от имени машины оставались две буквы.
+     */
     public static String machineName(Info i) {
+        if (i.option != null && Machines.idOf(i.option.category.id) != null) return i.option.category.title.getString();
         Stack m = machine(i);
         if (i.source != null && m != null) return m.name().getString();
         return i.option == null ? "" : i.option.category.title.getString();

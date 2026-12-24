@@ -83,6 +83,11 @@ public final class RysIndexNeoForgeClient {
         bus.addListener((RenderTooltipEvent.Pre e) -> {
             if (RysIndexClient.suppressTooltip() && !RysIndexTooltipGuard.ours) e.setCanceled(true);
         });
+        // последним: строки к этому времени дописали все моды
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (RenderTooltipEvent.GatherComponents e) -> {
+            int max = works.repka.rysindex.ui.TooltipWidth.current(e.getScreenWidth());
+            if (max > 0 && (e.getMaxWidth() <= 0 || e.getMaxWidth() > max)) e.setMaxWidth(max);
+        });
         bus.addListener((InputEvent.Key e) -> {
             if (e.getAction() == GLFW.GLFW_PRESS && Minecraft.getInstance().screen == null) {
                 RysIndexClient.onWorldKey(e.getKey(), e.getScanCode());

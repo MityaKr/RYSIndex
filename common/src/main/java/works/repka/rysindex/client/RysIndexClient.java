@@ -213,12 +213,13 @@ public final class RysIndexClient {
         panelsDrawn = false;
         if (container(screen)) {
             Overlay.renderContainerMarks(screen, g);
-            UiScale.render(g, scaled -> {
+            UiScale.render(g, scaled -> works.repka.rysindex.ui.TooltipWidth.ours(() -> {
                 Overlay.renderTop(screen, scaled, uiMouseX(), uiMouseY(), partialTick);
                 works.repka.rysindex.ui.ClickAreas.renderTooltip(screen, scaled, uiMouseX(), uiMouseY());
-            });
+            }));
         } else if (foreign(screen)) {
-            UiScale.render(g, scaled -> Overlay.renderForeign(screen, scaled, uiMouseX(), uiMouseY()));
+            UiScale.render(g, scaled -> works.repka.rysindex.ui.TooltipWidth.ours(
+                () -> Overlay.renderForeign(screen, scaled, uiMouseX(), uiMouseY())));
         }
     }
 

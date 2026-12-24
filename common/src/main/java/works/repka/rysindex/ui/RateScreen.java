@@ -483,9 +483,10 @@ public final class RateScreen extends KeyedScreen {
         }
     }
 
-    /** Пометка «у тебя: II» у построенной машины со ступенями, иначе пусто. */
+    /** Пометка у построенной машины со ступенями: «построена», если рядом показана та же ступень, иначе «у тебя: II». */
     private static String built(RateCalc.Info info) {
         String stage = RateCalc.builtLabel(info);
+        if (!stage.isEmpty() && stage.equals(RateCalc.stageLabel(info))) return tr("rysindex.rate.built_same");
         return stage.isEmpty() ? "" : Component.translatable("rysindex.rate.built", stage).getString();
     }
 

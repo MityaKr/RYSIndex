@@ -279,6 +279,10 @@ final class AutoTest {
             command("tp @s 0.5 -60 0.5 0 0");
             command("fill -3 -60 -3 3 -56 6 minecraft:air");
         }, 30);
+        if ("trees".equals(System.getProperty("rysindex.autotest"))) {
+            buildTrees();
+            return;
+        }
         if ("design".equals(System.getProperty("rysindex.autotest"))) {
             buildDesign();
             return;
@@ -2527,6 +2531,40 @@ final class AutoTest {
 
     private static boolean wordsPressedGoal() {
         return works.repka.rysindex.runtime.Board.contains(new ItemRes(new ItemStack(Items.PISTON)));
+    }
+
+    /** Пути дерева для обычных предметов сборки (0.3.25): строками в trees.txt и снимками первых окон. */
+    private static void buildTrees() {
+        step("trees: window", () -> {
+            stripWindow(1280, 800);
+            mc().getLanguageManager().setSelected("ru_ru");
+            mc().reloadResourcePacks();
+            command("clear @s");
+        }, 40);
+        step("trees: ready", () -> mc().getOverlay() == null && Foreign.get() != null && Indexer.state() == Indexer.State.READY, () -> {}, 60);
+        step("trees: report", () -> mc().getOverlay() == null && Foreign.get() != null && Indexer.state() == Indexer.State.READY, AutoTestTrees::report, 5);
+        if (Boolean.getBoolean("rysindex.autotest.treeShots")) {
+            for (String id : AutoTestTrees.names("rysindex.autotest.trees")) {
+                step("trees: " + id, () -> AutoTestTrees.open(id, works.repka.rysindex.ui.TreeScreen::open), 40);
+                shot("trees_" + id.replaceAll("[^a-z0-9_]+", "_"));
+            }
+        }
+        for (String id : AutoTestTrees.names("rysindex.autotest.rates")) {
+            step("trees: rate " + id, () -> AutoTestTrees.open(id, works.repka.rysindex.ui.RateScreen::open), 5);
+            step("trees: rate ready", () -> !(mc().screen instanceof works.repka.rysindex.ui.RateScreen) || rateReady(), () -> {}, 20);
+            shot("trees_rate_" + id.replaceAll("[^a-z0-9_]+", "_"));
+        }
+        // подсказка длинного описания переносится по ширине: курсор на значке первой строки
+        for (String id : AutoTestTrees.names("rysindex.autotest.treeTip")) {
+            step("trees: tip " + id, () -> {
+                AutoTestTrees.open(id, works.repka.rysindex.ui.TreeScreen::open);
+                moveMouse(works.repka.ryscore.ui.UiScale.toGui(105), works.repka.ryscore.ui.UiScale.toGui(93));
+            }, 30);
+            shot("trees_tip_" + id.replaceAll("[^a-z0-9_]+", "_"));
+        }
+        step("trees: close", () -> mc().setScreen(null), 5);
+        step("trees: dump", AutoTestTrees::dump, () -> {}, 5);
+        step("quit", () -> mc().stop(), 0);
     }
 
     /** Самородок в дереве, плане и кратчайшем пути берётся из слитка, а не из переплавки кирки (0.3.21). */

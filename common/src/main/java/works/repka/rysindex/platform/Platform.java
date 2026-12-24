@@ -56,6 +56,17 @@ public interface Platform {
     /** Обычная жидкость без компонентов. Жидкость с компонентами (зелья Create) это отдельный ресурс на каждый набор. */
     boolean plainFluid(Object fluidStack);
 
+    /** Что остаётся в сетке от предмета после крафта; загрузчик спрашивает сам предмет (молот чуть изношен). */
+    default net.minecraft.world.item.ItemStack craftingRemainder(net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.item.Item left = stack.getItem().getCraftingRemainingItem();
+        return left == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(left);
+    }
+
+    /** Предмет сейчас держит эту жидкость: ведро, бак с содержимым, цистерна в виде предмета. */
+    default boolean holdsFluid(net.minecraft.world.item.ItemStack container, net.minecraft.world.level.material.Fluid fluid) {
+        return false;
+    }
+
     /**
      * Подсказка из готовых строк, привязанная к предмету: события подсказки загрузчика получают этот стек,
      * а не пустой, и моды (сытость, рамки) видят, над чем подсказка.

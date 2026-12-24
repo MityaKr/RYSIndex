@@ -2,6 +2,20 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.25 (24.12.2026)
+
+* Дерево крафта ведёт к тому, что добывают в мире. Андезит, диорит, булыжник, песок, бревно, кварц, уголь и редстоун теперь сырьё, и рядом написано, из какого блока они выпадают.
+* Простой путь впереди. Печь не уступает машине, которую ещё надо построить, а среди таких машин первой идёт та, где хватит ступени ниже.
+* Жидкость больше не берётся из ведра, цистерны и творческого бака: в дереве и в «Темпе» стоит способ, которым её делают.
+* Если ресурс выходит только попутно с другим, он остаётся сырьём с пометкой «попутно» и названием машины.
+* Железный слиток получают из руды, а не с зомби. Пыль, которую дробят из этого же слитка, способом его получить не считается.
+* Топор или молот в рецепте нужен один на весь заказ.
+* «Темп» пишет имя машины без слова «Контроллер», а ступень показывает один раз.
+* «Темп» верно считает рецепты, где жидкости или предметов нужно много за раз: отливке требуется 1800 мБ стали, а не 1.
+* Длинные описания в подсказках переносятся на новую строку: подсказка не шире трети экрана.
+* Любой способ по-прежнему можно выбрать стрелками.
+* EN: The craft tree leads to what you gather in the world: andesite, diorite, cobblestone, sand, logs, quartz, coal and redstone are raw materials now, with the block they drop from. Simple ways come first: a furnace no longer loses to a machine you have yet to build, and of such machines the one that needs the lowest stage goes first. Fluids are no longer taken from buckets, tanks or the creative tank; the tree and the Rate window show how the fluid is made. A resource that only comes out along with another one stays raw with a "by-product of" note and the machine name. Iron ingots come from ore, not from zombies, and dust crushed from the same ingot is no longer a way to get it. One axe or hammer is enough for the whole order. The Rate window shows the machine name without "Controller" and the stage only once, and counts recipes that take a lot of a fluid or item at a time correctly: a casting needs 1800 mB of steel, not 1. Long descriptions in tooltips wrap: a tooltip is at most a third of the screen wide. Any method can still be picked with the arrows.
+
 ## 0.3.24 (24.12.2026)
 
 * Мод открыл список рецептов в своём порядке: порядок остаётся как есть. Щёлкнул по стрелке машины, и первым стоит то, что она делает сейчас.

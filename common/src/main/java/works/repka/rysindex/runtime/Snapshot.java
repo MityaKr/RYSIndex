@@ -31,6 +31,8 @@ public final class Snapshot {
     public final Set<ResourceLocation> recipeIds;
     public final int recipeCount;
     public final long buildMillis;
+    /** Что добывается в мире и из каких блоков выпадает: {@link works.repka.rysindex.content.Natural}. */
+    public final Map<net.minecraft.world.item.Item, List<net.minecraft.world.level.block.Block>> natural;
 
     private Snapshot(Builder b) {
         this.stacks = List.copyOf(b.stacks);
@@ -43,6 +45,7 @@ public final class Snapshot {
         this.recipeIds = b.recipeIds;
         this.recipeCount = b.recipeCount;
         this.buildMillis = b.buildMillis;
+        this.natural = b.natural;
     }
 
     public List<RecipeView> recipes(Category category) {
@@ -81,6 +84,7 @@ public final class Snapshot {
         private final Set<ResourceLocation> recipeIds = new HashSet<>();
         private int recipeCount;
         public long buildMillis;
+        public Map<net.minecraft.world.item.Item, List<net.minecraft.world.level.block.Block>> natural = Map.of();
         private Set<ResourceLocation> hidden = Set.of();
 
         /** Рецепты с этими id не попадают в снимок. */

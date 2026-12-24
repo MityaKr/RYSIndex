@@ -219,6 +219,11 @@ public final class Indexer {
             RYSIndex.LOG.error("Could not build trades and ore generation", t);
         }
         try {
+            b.natural = works.repka.rysindex.content.Natural.collect(OreSource.current().ores().keySet(), LootSource.tables());
+        } catch (Throwable t) {
+            RYSIndex.LOG.error("Could not collect what the world generates", t);
+        }
+        try {
             works.repka.rysindex.content.HelpContent.provide(b);
         } catch (Throwable t) {
             RYSIndex.LOG.error("Could not build the help pages", t);

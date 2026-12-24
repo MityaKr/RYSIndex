@@ -114,6 +114,24 @@ public final class NeoPlatform implements Platform {
     }
 
     @Override
+    public net.minecraft.world.item.ItemStack craftingRemainder(net.minecraft.world.item.ItemStack stack) {
+        try {
+            return stack.isEmpty() ? stack : stack.copyWithCount(1).getCraftingRemainingItem();
+        } catch (RuntimeException e) {
+            // предмет мода рассчитывал на другой вызов: остатка не знаем
+            return net.minecraft.world.item.ItemStack.EMPTY;
+        }
+    }
+
+    @Override
+    public boolean holdsFluid(net.minecraft.world.item.ItemStack container, net.minecraft.world.level.material.Fluid fluid) {
+        var tank = container.copyWithCount(1).getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+        if (tank == null) return false;
+        for (int i = 0; i < tank.getTanks(); i++) if (tank.getFluidInTank(i).getFluid().isSame(fluid)) return true;
+        return false;
+    }
+
+    @Override
     public long fluidAmount(Object fluidStack) {
         return fluidStack instanceof net.neoforged.neoforge.fluids.FluidStack stack && stack.getAmount() > 0 ? stack.getAmount() : 1000;
     }
