@@ -461,11 +461,16 @@ public final class RecipeScreen extends KeyedScreen {
      * (печь отдаёт «Плавку» и «Топливо»), а клик по стрелке в окне открывает все её категории.
      */
     public static boolean openGroups(List<Group> all) {
+        return openGroups(all, false);
+    }
+
+    /** @param asGiven порядок рецептов оставить как передали: мод сам поставил первым нужный (машина открывает крафты с нынешнего) */
+    public static boolean openGroups(List<Group> all, boolean asGiven) {
         List<Group> groups = new ArrayList<>();
         java.util.Set<Category> seen = new java.util.HashSet<>();
         for (Group g : all) if (!g.recipes().isEmpty() && seen.add(g.category())) groups.add(g);
         if (groups.isEmpty()) return false;
-        groups = arrange(groups, host(), null);
+        if (!asGiven) groups = arrange(groups, host(), null);
         Map<Section, List<Group>> sections = new EnumMap<>(Section.class);
         for (Section s : Section.values()) sections.put(s, s == Section.RECIPES ? groups : List.of());
         Overlay.showCard();

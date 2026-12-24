@@ -173,7 +173,7 @@ public final class RysIndexJeiPlugin implements IModPlugin {
             if (b == null) return;
             // только переданные рецепты (Jade, справочники): игрок просил один рецепт, а не всю категорию
             Lookup.Group group = recipes.isEmpty() ? null : b.groupOf(category, recipes, focuses);
-            if (group == null || !RecipeScreen.openGroups(List.of(group))) showTypes(List.of(category.getRecipeType()));
+            if (group == null || !RecipeScreen.openGroups(List.of(group), true)) showTypes(List.of(category.getRecipeType()));
         }
 
         @Override
