@@ -148,6 +148,24 @@ public final class Overlay {
             .title(message).millis(millis).show();
     }
 
+    /** Кнопка «Закрепить цель» или «Снять цель»: закрепляет одну штуку предмета или снимает цель. */
+    static void toggleGoal(Stack stack) {
+        if (works.repka.rysindex.runtime.Board.toggle(stack, 1)) goalPinned();
+        else if (stack.item().isEmpty()) toast(Component.translatable("rysindex.board.unsupported").getString());
+    }
+
+    /**
+     * Где искать закреплённую цель, говорим один раз за всё время игрока ({@link Config#goalNoticeShown}), дальше кнопка и
+     * карточка на экране видны сами. Карточки на экране выключены настройкой: сказать нечего, первый раз не тратим.
+     */
+    static void goalPinned() {
+        Config cfg = Config.get();
+        if (cfg.goalNoticeShown || !cfg.boardHud) return;
+        cfg.goalNoticeShown = true;
+        Config.save();
+        toast(Component.translatable("rysindex.board.added").getString(), 4000);
+    }
+
     private static EditBox search() {
         if (search == null) {
             Minecraft mc = Minecraft.getInstance();
@@ -600,17 +618,20 @@ public final class Overlay {
         int tabs = cfg.bookmarksDetached ? 2 : 3;
         filterRects[FILTER_BOOKMARKS][1] = 0;
         int x = LIST.x + SIDE_PAD;
+        // не помещается: сначала поля вкладок поуже, потом без счётчиков
         boolean withCounts = true;
-        for (int pass = 0; pass < 2; pass++) {
+        int pad = 6;
+        for (int pass = 0; pass < 4; pass++) {
+            withCounts = pass < 2;
+            pad = pass % 2 == 0 ? 6 : 4;
             float total = 0;
-            for (int i = 0; i < tabs; i++) total += tabWidth(Component.translatable(keys[i]).getString(), withCounts ? counts[i] : "", i) + (i > 0 ? 3 : 0);
+            for (int i = 0; i < tabs; i++) total += tabWidth(Component.translatable(keys[i]).getString(), withCounts ? counts[i] : "", i, pad) + (i > 0 ? 3 : 0);
             if (x + total <= limit) break;
-            withCounts = false;
         }
         for (int i = 0; i < tabs; i++) {
             String label = Component.translatable(keys[i]).getString();
             String count = withCounts ? counts[i] : "";
-            int w = (int) Math.ceil(tabWidth(label, count, i));
+            int w = (int) Math.ceil(tabWidth(label, count, i, pad));
             filterRects[i][0] = x;
             filterRects[i][1] = w;
             if (x + w > limit) {
@@ -622,19 +643,19 @@ public final class Overlay {
             if (active) Draw.round(g, x, filterRowY, w, FILTER_H, 4f, t.c("filter.active.bg"));
             else if (hot) Draw.round(g, x, filterRowY, w, FILTER_H, 4f, Draw.alpha(t.c("filter.active.bg"), 0.5f));
             Weight weight = active ? Weight.MEDIUM : Weight.REGULAR;
-            Draw.label(g, label, x + 6, cy, 12.5f, weight, active ? t.c("text.primary") : t.c("text.muted"));
+            Draw.label(g, label, x + pad, cy, 12.5f, weight, active ? t.c("text.primary") : t.c("text.muted"));
             if (!count.isEmpty()) {
                 float tw = Draw.labelWidth(label + " ", 12.5f, weight);
-                Draw.label(g, count, x + 6 + tw, cy, 12.5f, Weight.REGULAR, i == FILTER_CRAFTABLE ? t.c("state.ok") : t.c("text.muted"));
+                Draw.label(g, count, x + pad + tw, cy, 12.5f, Weight.REGULAR, i == FILTER_CRAFTABLE ? t.c("state.ok") : t.c("text.muted"));
             }
             x += w + 3;
         }
         if (!cfg.overlayEnabled) return;
     }
 
-    private static float tabWidth(String label, String count, int index) {
+    private static float tabWidth(String label, String count, int index, int pad) {
         Weight weight = filter == index ? Weight.MEDIUM : Weight.REGULAR;
-        float w = Draw.labelWidth(label, 12.5f, weight) + 12;
+        float w = Draw.labelWidth(label, 12.5f, weight) + pad * 2;
         if (!count.isEmpty()) w += Draw.labelWidth(" " + count, 12.5f, Weight.REGULAR);
         return w;
     }
@@ -1481,8 +1502,8 @@ public final class Overlay {
             if (button == 0) {
                 TreeScreen.openGoal(Stickers.goalAt(mx, my));
             } else if (button == 1) {
+                // карточка цели пропадает с экрана: уведомление не нужно
                 works.repka.rysindex.runtime.Board.toggle(goal, 1);
-                toast(Component.translatable("rysindex.goals.removed").getString());
             }
             return true;
         }

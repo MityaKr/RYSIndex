@@ -401,7 +401,7 @@ public final class TreeScreen extends KeyedScreen {
             right -= 17;
         }
         if (!readOnly && n.options != null && !n.options.isEmpty() && !have && !n.ordered) {
-            String sw = (n.choice + 1) + " / " + n.options.size();
+            String sw = (n.choice + 1) + "/" + n.options.size();
             float sww = Draw.labelWidth(sw, 13, Weight.REGULAR);
             float nextX = right - 5, prevX = nextX - sww - 10 - 5;
             boolean h1 = over(mx, my, (int) prevX - 2, y + 3, 8, 13), h2 = over(mx, my, (int) nextX - 2, y + 3, 8, 13);
@@ -685,7 +685,6 @@ public final class TreeScreen extends KeyedScreen {
         Kit.button(g, t, hits, gx, gy, gw, 20, goal, true, mx, my, () -> {
             if (pinned != null && !changed) {
                 Board.remove(tree.root.stack);
-                Overlay.toast(tr("rysindex.board.removed"));
                 return;
             }
             if (pinned == null && tree.root.stack.item().isEmpty()) {
@@ -693,18 +692,15 @@ public final class TreeScreen extends KeyedScreen {
                 Overlay.toast(tr("rysindex.board.unsupported"));
                 return;
             }
-            boolean added = Board.set(tree.root.stack, tree.amount, route);
-            Overlay.toast(tr(added ? "rysindex.board.added" : "rysindex.board.updated"));
+            if (Board.set(tree.root.stack, tree.amount, route)) Overlay.goalPinned();
+            else Overlay.toast(tr("rysindex.board.updated"));
         });
         int tilesEnd = gx;
         if (changed) {
             String unpin = tr("rysindex.tree.unpin_short");
             int uw = (int) Math.ceil(Kit.buttonWidth(unpin, 12));
             tilesEnd = gx - 4 - uw;
-            Kit.button(g, t, hits, tilesEnd, gy, uw, 20, unpin, false, mx, my, () -> {
-                Board.remove(tree.root.stack);
-                Overlay.toast(tr("rysindex.board.removed"));
-            });
+            Kit.button(g, t, hits, tilesEnd, gy, uw, 20, unpin, false, mx, my, () -> Board.remove(tree.root.stack));
         }
         Stack rawHover = null;
         if (tree.raw.isEmpty()) {

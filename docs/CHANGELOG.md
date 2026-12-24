@@ -2,6 +2,15 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.20 (24.12.2026)
+
+* Тексты обращаются к тебе на «ты», как остальные моды семьи.
+* Id предмета и рецепта видны только с расширенными подсказками игры (F3+H): в шапке карточки, под рецептом и в линзе. Ctrl+C копирует id и без них: наведи на рецепт, на предмет или на название в шапке.
+* Фильтр «Доступно» теперь «Могу сделать».
+* О том, что закреплённая цель видна на экране, мод говорит один раз. Снятая цель и закладка на рецепт видны сами, без уведомлений.
+* Счёт везде одинаковый: «2/3» на карточках и «2 из 3» в строках. Нужен RYSCore 1.31.1 или новее.
+* EN: Item and recipe ids show only with advanced tooltips (F3+H): in the card header, under recipes and in the lens. Ctrl+C copies the id without them too: point at a recipe, an item or the title in the header. The "Available" filter is now "Can craft". The notice that a pinned goal is shown on screen appears once; removing a goal and bookmarking a recipe no longer send notices. Counts look the same everywhere: "2/3" on cards and "2 of 3" in lines. Requires RYSCore 1.31.1 or newer.
+
 ## 0.3.19 (24.12.2026)
 
 * Закреплённое везде называется целью: настройка «Вид целей» и карточка «Все цели» вместо «стикера».

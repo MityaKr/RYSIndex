@@ -61,6 +61,8 @@ public final class Config {
     public java.util.List<String> savedSearches = new java.util.ArrayList<>();
     /** Показывать закреплённые цели поверх мира. */
     public boolean boardHud = true;
+    /** Уведомление «цель видна на экране» игрок уже получил: показываем его один раз за всё время. */
+    public boolean goalNoticeShown = false;
     /** Стикеры целей: "goals" (по стикеру на цель) или "sum" (один стикер с общей суммой по всем целям). */
     public String stickerMode = "goals";
     /** В каких единицах показывать энергию: FE, RF, J, EU. */

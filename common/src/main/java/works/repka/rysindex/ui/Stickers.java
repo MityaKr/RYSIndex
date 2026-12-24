@@ -42,7 +42,7 @@ public final class Stickers {
         if ("sum".equals(works.repka.rysindex.runtime.Config.get().stickerMode)) {
             int done = 0;
             for (Board.Goal goal : goals) if (InventoryView.count(goal.stack) >= goal.amount) done++;
-            out.add(new Card(null, Component.translatable("rysindex.tree.all_goals").getString(), done + " / " + goals.size(),
+            out.add(new Card(null, Component.translatable("rysindex.tree.all_goals").getString(), done + "/" + goals.size(),
                 (float) done / goals.size(), Board.combined()));
             return out;
         }
@@ -54,7 +54,7 @@ public final class Stickers {
                 continue;
             }
             long have = Math.min(goal.amount, InventoryView.count(goal.stack));
-            out.add(new Card(goal, title(goal), have + " / " + goal.amount, (float) have / goal.amount, tree));
+            out.add(new Card(goal, title(goal), have + "/" + goal.amount, (float) have / goal.amount, tree));
         }
         return out;
     }

@@ -699,6 +699,10 @@ final class AutoTest {
             buildSupply();
             return;
         }
+        if ("words".equals(System.getProperty("rysindex.autotest"))) {
+            buildWords();
+            return;
+        }
         if ("vanillarail".equals(System.getProperty("rysindex.autotest"))) {
             buildVanillaRail();
             return;
@@ -2430,6 +2434,219 @@ final class AutoTest {
     }
 
     /** Замечание автора 24.11 (ядро 1.18.0): рейка способов, шапка и вкладки окна рецептов в vanilla рядом со slate. */
+    private static Object overlayField(String name) {
+        try {
+            java.lang.reflect.Field f = Overlay.class.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(null);
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+            return null;
+        }
+    }
+
+    private static void wordsCheck(String what, boolean ok, Object seen) {
+        RYSIndex.LOG.info("[words] {} {}: {}", ok ? "PASS" : "FAIL", what, seen);
+    }
+
+    /** Нажимает кнопку первого рецепта: {@code extra < 0} булавка цели, иначе дополнительная кнопка по номеру. @return новый текст уведомления или null */
+    private static String wordsPress(int extra) {
+        Object before = overlayField("toast");
+        long until = (Long) overlayField("toastUntil");
+        try {
+            RecipeScreen rs = (RecipeScreen) mc().screen;
+            RecipeScreen.Placed p = rs.placed().get(0);
+            int x = p.rowX() + p.rowW() - 7, y = p.rowY() + 7;
+            if (extra >= 0) {
+                var spots = RecipeScreen.class.getDeclaredMethod("extraSpots", RecipeScreen.Placed.class, int.class);
+                spots.setAccessible(true);
+                int[] at = (int[]) ((List<?>) spots.invoke(rs, p, 2)).get(extra);
+                x = at[0] + 7;
+                y = at[1] + 7;
+            }
+            double gx = works.repka.ryscore.ui.UiScale.toGui(x), gy = works.repka.ryscore.ui.UiScale.toGui(y);
+            rs.mouseClicked(gx, gy, 0);
+            rs.mouseReleased(gx, gy, 0);
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+        }
+        Object after = overlayField("toast");
+        return after != before || (Long) overlayField("toastUntil") != until ? String.valueOf(after) : null;
+    }
+
+    /** Ctrl+C под курсором без Ctrl на клавиатуре; буфер обмена человека за компьютером возвращается на место. */
+    private static String wordsCopy() {
+        var key = works.repka.rysindex.client.Keys.COPY_ID;
+        var modifier = key.getKeyModifier();
+        var code = key.getKey();
+        String clipboard = mc().keyboardHandler.getClipboard();
+        try {
+            mc().keyboardHandler.setClipboard("-");
+            key.setKeyModifierAndCode(net.neoforged.neoforge.client.settings.KeyModifier.NONE, code);
+            mc().screen.keyPressed(code.getValue(), 0, 0);
+            return mc().keyboardHandler.getClipboard();
+        } finally {
+            key.setKeyModifierAndCode(modifier, code);
+            mc().keyboardHandler.setClipboard(clipboard);
+        }
+    }
+
+    private static int wordsKeys(String method) {
+        try {
+            var m = mc().screen.getClass().getDeclaredMethod(method);
+            m.setAccessible(true);
+            return ((Number) m.invoke(mc().screen)).intValue();
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+            return 0;
+        }
+    }
+
+    private static List<?> wordsKeysTip() {
+        try {
+            var f = mc().screen.getClass().getDeclaredField("tooltip");
+            f.setAccessible(true);
+            return f.get(mc().screen) instanceof List<?> l ? l : List.of();
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+            return List.of();
+        }
+    }
+
+    private static boolean wordsPressedGoal() {
+        return works.repka.rysindex.runtime.Board.contains(new ItemRes(new ItemStack(Items.PISTON)));
+    }
+
+    /** Второй проход по семье (24.12): русские тексты, id только с F3+H, ряд фильтров, цели без лишних уведомлений, счёт. */
+    private static void buildWords() {
+        ItemRes piston = new ItemRes(new ItemStack(Items.PISTON));
+        step("words: russian", () -> {
+            stripWindow(1280, 800);
+            mc().getLanguageManager().setSelected("ru_ru");
+            mc().reloadResourcePacks();
+        }, 40);
+        step("words: names", () -> mc().getOverlay() == null && Indexer.state() == Indexer.State.READY
+            && mc().getLanguageManager().getSelected().equals("ru_ru"), () -> {
+                mc().options.advancedItemTooltips = false;
+                Config.get().goalNoticeShown = false;
+                Config.get().boardHud = true;
+                Config.get().stickerMode = "goals";
+                Config.get().maxColumns = 0;
+                for (var g : new ArrayList<>(works.repka.rysindex.runtime.Board.goals())) works.repka.rysindex.runtime.Board.remove(g.stack);
+                works.repka.rysindex.runtime.Board.set(new ItemRes(new ItemStack(Items.IRON_INGOT)), 32, null);
+                parkMouse();
+                mc().setScreen(new InventoryScreen(mc().player));
+            }, 60);
+        for (int cols : new int[] {0, 7, 6}) {
+            step("words: columns " + cols, () -> Config.get().maxColumns = cols, 10);
+            step("words: filters " + cols, () -> {
+                int[][] r = (int[][]) overlayField("filterRects");
+                int[] help = (int[]) overlayField("helpIcon");
+                int end = 0, shown = 0;
+                for (int[] one : r) if (one[1] > 0) {
+                    end = one[0] + one[1];
+                    shown++;
+                }
+                wordsCheck("ряд фильтров, столбцов " + cols, end <= help[0] - 4 && (cols == 6 || shown == 3), "вкладок " + shown + ", конец " + end + ", значок «?» с " + help[0]);
+            }, 2);
+            shot("words_filters_" + cols);
+        }
+        step("words: columns auto", () -> Config.get().maxColumns = 0, 5);
+        step("words: card", () -> {
+            RecipeScreen.clearTabs();
+            RecipeScreen.open(piston, Lookup.Mode.RECIPES);
+        }, 20);
+        shot("words_card");
+        step("words: copy header", () -> {
+            int[] b = ((RecipeScreen) mc().screen).cardBounds();
+            moveMouse(works.repka.ryscore.ui.UiScale.toGui(b[0] + 60), works.repka.ryscore.ui.UiScale.toGui(b[1] + 17));
+        }, 4);
+        step("words: copied header", () -> {
+            String got = wordsCopy();
+            wordsCheck("Ctrl+C над названием", "minecraft:piston".equals(got), got);
+        }, 2);
+        step("words: copy recipe", () -> {
+            RecipeScreen.Placed p = ((RecipeScreen) mc().screen).placed().get(0);
+            moveMouse(works.repka.ryscore.ui.UiScale.toGui(p.rowX() + 1), works.repka.ryscore.ui.UiScale.toGui(p.rowY() + 1));
+        }, 4);
+        step("words: copied recipe", () -> {
+            RecipeScreen.Placed p = ((RecipeScreen) mc().screen).placed().get(0);
+            String got = wordsCopy();
+            wordsCheck("Ctrl+C над рецептом", String.valueOf(p.recipe().id()).equals(got), got);
+            parkMouse();
+        }, 5);
+        step("words: first goal", () -> {
+            String said = wordsPress(-1);
+            wordsCheck("первая цель: уведомление", said != null && Config.get().goalNoticeShown && wordsPressedGoal(), said);
+        }, 12);
+        shotWithToasts("words_first_goal");
+        step("words: goal off", () -> {
+            String said = wordsPress(-1);
+            wordsCheck("цель снята молча", said == null && !wordsPressedGoal(), said);
+        }, 5);
+        step("words: second goal", () -> {
+            String said = wordsPress(-1);
+            wordsCheck("вторая цель молча", said == null && wordsPressedGoal(), said);
+        }, 5);
+        step("words: recipe mark", () -> {
+            int before = works.repka.rysindex.runtime.Bookmarks.list().size();
+            String said = wordsPress(0);
+            wordsCheck("закладка на рецепт молча", said == null && works.repka.rysindex.runtime.Bookmarks.list().size() == before + 1, said);
+        }, 10);
+        shot("words_card_marked");
+        step("words: recipe mark off", () -> wordsPress(0), 5);
+        step("words: advanced", () -> mc().options.advancedItemTooltips = true, 5);
+        shot("words_card_f3h");
+        step("words: glass", () -> {
+            mc().options.advancedItemTooltips = false;
+            ThemeManager.select("ryscore:glass");
+        }, 5);
+        shot("words_card_glass");
+        step("words: vanilla", () -> ThemeManager.select("ryscore:vanilla"), 5);
+        shot("words_card_vanilla");
+        step("words: goals row", () -> {
+            ThemeManager.select("ryscore:slate");
+            mc().setScreen(new InventoryScreen(mc().player));
+        }, 60);
+        shot("words_goals_row");
+        step("words: lens", () -> lensCard = piston, 5);
+        shot("words_lens");
+        step("words: lens off", () -> {
+            lensCard = null;
+            mc().setScreen(null);
+        }, 20);
+        shot("words_goals_hud");
+        step("words: tree", () -> works.repka.rysindex.ui.TreeScreen.open(piston), 60);
+        shot("words_tree");
+        step("words: compare", () -> works.repka.rysindex.ui.CompareScreen.open(new ItemRes(new ItemStack(Items.STICK))), 60);
+        shot("words_compare");
+        step("words: keys", () -> {
+            mc().setScreen(null);
+            works.repka.ryscore.action.Actions.openKeys(null);
+        }, 20);
+        shot("words_keys");
+        // врезка стоит под свободными клавишами: курсор спускается по правой колонке, пока не появится её подсказка
+        boolean[] hint = {false};
+        for (int i = 0; i < 40; i++) {
+            int up = 6 + i * 3;
+            step("words: keys hint", () -> {
+                if (hint[0]) return;
+                moveMouse(works.repka.ryscore.ui.UiScale.toGui(wordsKeys("winX") + wordsKeys("winW") - 30),
+                    works.repka.ryscore.ui.UiScale.toGui(wordsKeys("winY") + wordsKeys("winH") - up));
+            }, 1);
+            step("words: keys hint seen", () -> hint[0] |= wordsKeysTip().contains(
+                net.minecraft.network.chat.Component.translatable("ryscore.keys.note.more").getString()), 0);
+        }
+        step("words: keys hint found", () -> wordsCheck("пояснение окна клавиш в подсказке", hint[0], wordsKeysTip()), 3);
+        shot("words_keys_hint");
+        step("words: done", () -> {
+            parkMouse();
+            for (var g : new ArrayList<>(works.repka.rysindex.runtime.Board.goals())) works.repka.rysindex.runtime.Board.remove(g.stack);
+            Config.save();
+            mc().stop();
+        }, 1);
+    }
+
     private static void buildVanillaRail() {
         step("vanillarail: window", () -> {
             org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc().getWindow().getWindow(), 1280, 800);

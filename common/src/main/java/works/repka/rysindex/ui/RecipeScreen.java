@@ -916,8 +916,13 @@ public final class RecipeScreen extends KeyedScreen {
         int chipRight = renderChips(g, t, infoX - 6, buttonY + 1, textX, mx, my);
         float room = chipRight - 6 - textX;
         String title = shown != null ? shown.name().getString() : group().category().title.getString();
-        Draw.label(g, Draw.ellipsize(title, room, 17, Weight.SEMIBOLD), textX, iconY + 5.5f, 17, Weight.SEMIBOLD, t.c("text.primary"));
+        titleArea[0] = left;
+        titleArea[1] = iconY;
+        titleArea[2] = Math.max(0, (int) (textX + room) - left);
         String full = subtitle();
+        // без второй строки название стоит по середине значка
+        Draw.label(g, Draw.ellipsize(title, room, 17, Weight.SEMIBOLD), textX, iconY + (full.isEmpty() ? 10f : 5.5f), 17, Weight.SEMIBOLD, t.c("text.primary"));
+        if (full.isEmpty()) return;
         String sub = Draw.ellipsize(full, room, 11.5f, Weight.REGULAR);
         Draw.label(g, sub, textX, iconY + 15f, 11.5f, Weight.REGULAR, t.c("text.muted"));
         if (!sub.equals(full) && mx >= textX && mx < textX + room && my >= iconY + 11 && my < iconY + 19) pendingTip = full;
@@ -931,9 +936,13 @@ public final class RecipeScreen extends KeyedScreen {
         Draw.roundBox(g, x, y, 15, 15, 4f, hot ? Draw.mix(t.c("button.bg"), t.c("text.primary"), 0.08f) : t.c("button.bg"), t.c("button.border"));
     }
 
-    /** Только id и тег: счётчики есть во вкладках. */
+    /** Значок и название предмета в шапке: Ctrl+C над ними копирует id предмета. */
+    private final int[] titleArea = new int[3];
+
+    /** Id и тег только с расширенными подсказками игры (F3+H), как и в подсказках предметов; без них строки нет. */
     private String subtitle() {
         if (nav.focus == null) return tr("rysindex.recipes.count", total(nav.groups));
+        if (!Minecraft.getInstance().options.advancedItemTooltips) return "";
         StringBuilder out = new StringBuilder(nav.focus.id().toString());
         List<String> tags = nav.focus.tags();
         if (!tags.isEmpty()) out.append(" · #").append(tags.get(0));
@@ -1586,8 +1595,7 @@ public final class RecipeScreen extends KeyedScreen {
             Icons.drawRotated(g, Icons.Shape.PIN, x + 3, y + 3, 8, 35, set || hot ? t.c("accent") : t.c("button.fg"));
             hits.add(x, y, BUTTON, BUTTON, b -> {
                 if (b != 0) return;
-                boolean added = works.repka.rysindex.runtime.Board.toggle(output, 1);
-                Overlay.toast(tr(added ? "rysindex.goals.in" : "rysindex.goals.removed"));
+                Overlay.toggleGoal(output);
             });
         }
     }
@@ -1655,7 +1663,8 @@ public final class RecipeScreen extends KeyedScreen {
                 if (b != 0) return;
                 if (extra == Extra.MARK) {
                     works.repka.rysindex.runtime.RecipeMark mark = Bookmarks.markOf(category, r);
-                    if (mark != null) Overlay.toast(tr(Bookmarks.toggle(mark) ? "rysindex.recipe_mark.added" : "rysindex.recipe_mark.removed"));
+                    // звезда загорается сама, закладка видна в панели: уведомление не нужно
+                    if (mark != null) Bookmarks.toggle(mark);
                 } else if (nav.focus != null) {
                     boolean set = works.repka.rysindex.runtime.RecipeDefaults.toggle(nav.focus, category, r);
                     Overlay.toast(tr(set ? "rysindex.recipe_default.set" : "rysindex.recipe_default.cleared", nav.focus.name().getString()));
@@ -2188,6 +2197,10 @@ public final class RecipeScreen extends KeyedScreen {
         }
         if (Keys.matches(Keys.COPY_ID, key, scan)) {
             double cx = Overlay.mouseX(), cy = Overlay.mouseY();
+            if (nav.focus != null && over(cx, cy, titleArea[0], titleArea[1], titleArea[2], 20)) {
+                Overlay.copy(nav.focus.id().toString());
+                return true;
+            }
             for (Placed p : placed) {
                 if (over(cx, cy, p.rowX, p.rowY, p.rowW, p.rowH) && p.recipe.id() != null) {
                     if (hasShiftDown() && p.recipe instanceof works.repka.rysindex.content.NativeRecipe nr && nr.holder != null

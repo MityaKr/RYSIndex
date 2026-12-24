@@ -627,10 +627,7 @@ public final class RateScreen extends KeyedScreen {
             });
             boolean pinned = Board.contains(calc.target);
             String pin = tr(pinned ? "rysindex.tree.unpin_goal" : "rysindex.rate.pin");
-            Kit.button(g, t, hits, x, fy + 8, w - rw - 4, 14, pin, true, mx, my, () -> {
-                boolean added = Board.toggle(calc.target, 1);
-                Overlay.toast(tr(added ? "rysindex.board.added" : "rysindex.board.removed"));
-            });
+            Kit.button(g, t, hits, x, fy + 8, w - rw - 4, 14, pin, true, mx, my, () -> Overlay.toggleGoal(calc.target));
         }
     }
 
@@ -671,7 +668,7 @@ public final class RateScreen extends KeyedScreen {
                 RateCalc.Info i = calc.info(e.getKey());
                 Stack s = i == null ? null : i.stack;
                 double made = e.getValue()[0], used = e.getValue()[1];
-                y = kv(g, t, s, s == null ? "" : s.name().getString(), RateCalc.num(used) + " / " + RateCalc.num(made), "", x, y, w, mx, my);
+                y = kv(g, t, s, s == null ? "" : s.name().getString(), RateCalc.num(used) + "/" + RateCalc.num(made), "", x, y, w, mx, my);
             }
         }
         y = section(g, t, tr("rysindex.rate.waste"), x, y, w);

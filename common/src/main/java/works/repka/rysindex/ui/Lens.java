@@ -180,8 +180,9 @@ public final class Lens {
         info.stack.render(g, x + PAD, cy);
         Draw.label(g, Draw.ellipsize(info.stack.name().getString(), inner - 22, 13, Weight.SEMIBOLD), x + PAD + 21, cy + 4, 13, Weight.SEMIBOLD, theme.c("text.primary"));
         String mod = Platform.get().modName(info.stack.namespace());
-        String id = info.stack.id().toString();
-        Draw.label(g, Draw.ellipsize(mod + " · " + id, inner - 22, 11, Weight.REGULAR), x + PAD + 21, cy + 13, 11, Weight.REGULAR, theme.c("text.muted"));
+        // id нужен авторам сборок: как и в подсказках игры, только с F3+H
+        String sub = Minecraft.getInstance().options.advancedItemTooltips ? mod + " · " + info.stack.id() : mod;
+        Draw.label(g, Draw.ellipsize(sub, inner - 22, 11, Weight.REGULAR), x + PAD + 21, cy + 13, 11, Weight.REGULAR, theme.c("text.muted"));
         cy += 20;
 
         if (!info.tags.isEmpty()) {

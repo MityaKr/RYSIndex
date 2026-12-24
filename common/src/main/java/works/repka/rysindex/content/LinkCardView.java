@@ -220,7 +220,7 @@ public final class LinkCardView implements RecipeView {
         String total = LinkMath.thousands(p.amount());
         float numW;
         if (progress) {
-            String have = LinkMath.thousands(p.have()), rest = " / " + total;
+            String have = LinkMath.thousands(p.have()), rest = "/" + total;
             float restW = Draw.labelWidth(rest, 12, Weight.REGULAR), haveW = Draw.labelWidth(have, 12, Weight.REGULAR);
             Draw.label(g, rest, right - restW, cy, 12, Weight.REGULAR, t.c("text.muted"));
             Draw.label(g, have, right - restW - haveW, cy, 12, Weight.REGULAR, full ? t.c("state.ok") : t.c("text.primary"));

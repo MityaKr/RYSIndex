@@ -62,7 +62,7 @@ public final class RysIndexClient {
         for (int i = 0; i < Math.min(3, goals.size()); i++) {
             var goal = goals.get(i);
             long have = Math.min(goal.amount, InventoryView.count(goal.stack));
-            lines.add(net.minecraft.network.chat.Component.literal(goal.stack.name().getString() + ": " + have + " / " + goal.amount));
+            lines.add(net.minecraft.network.chat.Component.literal(goal.stack.name().getString() + ": " + have + "/" + goal.amount));
         }
         var first = goals.get(0);
         return new works.repka.ryscore.team.TeamCards.Card(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("rysindex", "scope"),

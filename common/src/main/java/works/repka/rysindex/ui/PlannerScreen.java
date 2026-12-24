@@ -179,8 +179,7 @@ public final class PlannerScreen extends KeyedScreen {
         int gw = (int) Math.ceil(Kit.buttonWidth(goal, 13)), gx = px + pw - PAD - gw;
         Kit.button(g, theme, hits, gx, fy + 32, gw, 20, goal, true, mx, my, () -> {
             // темп «штук в час» не количество цели: цель закрепляется на одну штуку, как из карточки
-            boolean added = Board.toggle(target, 1);
-            Overlay.toast(tr(added ? "rysindex.board.added" : "rysindex.board.removed"));
+            Overlay.toggleGoal(target);
         });
         if (planner.bottleneck != null && planner.lines.size() > 1) {
             float tw = Draw.labelWidth(total, 13, Weight.MEDIUM);

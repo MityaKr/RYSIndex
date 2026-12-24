@@ -182,7 +182,7 @@ public final class CompareScreen extends KeyedScreen {
         Kit.close(g, theme, hits, closeX, buttonY, mx, my, this::onClose);
         int right = closeX - 7;
         if (routes.size() > cols) {
-            String page = (first + 1) + "–" + (first + cols) + " / " + routes.size();
+            String page = Component.translatable("rysindex.recipes.range", (first + 1) + "–" + (first + cols), routes.size()).getString();
             float w = Draw.labelWidth(page, 13, Weight.REGULAR);
             int nx = right - 5, px1 = (int) (nx - w - 18);
             float cy = buttonY + 9;
