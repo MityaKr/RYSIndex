@@ -9,6 +9,7 @@ import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -106,7 +107,7 @@ public final class LootContent {
             boolean chest = path.startsWith("chests/") || path.startsWith("pots/") || path.startsWith("dispensers/") || path.startsWith("spawners/");
             Stack icon = ItemRes.of(new ItemStack(chest ? Items.CHEST : path.contains("fishing") ? Items.FISHING_ROD
                 : path.startsWith("archaeology/") ? Items.BRUSH : Items.BUNDLE));
-            b.recipe(chest ? chests : other, new SourceView(id, icon, false, Component.literal(pretty(path)), drops));
+            b.recipe(chest ? chests : other, new SourceView(id, icon, false, name(id), drops));
         }
 
         byEntity = entityMap;
@@ -140,6 +141,15 @@ public final class LootContent {
         }
         out.sort((a, c) -> Float.compare(c.chance(), a.chance()));
         return out;
+    }
+
+    /**
+     * Имя таблицы игроку: ключ {@code rysindex.loot.<мод>.<путь через точку>}, есть у таблиц самой игры, а сборка может
+     * добавить свои. Без перевода остаётся имя файла.
+     */
+    private static Component name(ResourceLocation id) {
+        String key = "rysindex.loot." + id.getNamespace() + "." + id.getPath().replace('/', '.');
+        return Language.getInstance().has(key) ? Component.translatable(key) : Component.literal(pretty(id.getPath()));
     }
 
     /** «chests/village/village_weaponsmith» → «Village Weaponsmith». */

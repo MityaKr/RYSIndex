@@ -2,6 +2,23 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.28 (24.12.2026)
+
+* «Все цели» и большие деревья всегда досчитываются: счётчик загрузки больше не застывает на слабом компьютере.
+* Закладки, цели, рецепты по умолчанию, станции и настройки переживают выключение питания во время записи. Если файл всё же не прочитался, он остаётся рядом с хвостом `.broken`.
+* «Темп»: шаг на верстаке подписан серым «вручную». Оранжевая пометка «задать время» стоит только там, где мод не сказал время рецепта: щёлкни по строке и поставь темп.
+* В строке «Темпа» станция названа один раз, а число непосчитанных шагов стоит внизу «Итога» одной строкой.
+* Дерево: сырьё серое, оранжевым только то, что надо сделать. Рядом сначала блок, из которого оно выпадает, потом моб; сундук назван, только если другого пути нет.
+* Сундуки, рыбалка и раскопки самой игры называются по-русски: «Деревня (оружейник)», «Древний город».
+* Нижняя строка списка в дереве видна целиком, а полоска справа показывает, где ты в списке.
+* EN: "All goals" and big trees always finish: the loading counter no longer freezes on a slow computer.
+* EN: Bookmarks, goals, default recipes, stations and settings survive a power cut while they are being saved. A file that still can't be read is kept next to it as `.broken`.
+* EN: Rate window: a crafting table step says "by hand" in gray. The orange "set time" mark appears only where the mod gives no recipe time: click the row and set the rate.
+* EN: A row of the Rate window names its station once, and the number of steps not counted is one line at the bottom of the Summary.
+* EN: Tree: raw materials are gray, orange is left for things you need to do. The block a material drops from comes first, then the mob; a chest is named only when there is no other way.
+* EN: The game's own chests, fishing and archaeology have readable names: "Village (weaponsmith)", "Ancient City".
+* EN: The last row of the tree list is shown whole, and a bar on the right shows where you are in the list.
+
 ## 0.3.27 (24.12.2026)
 
 * Окно рецептов становится шире, если этого просят широкие рецепты: имена на карточках машин больше не задевают соседние слоты.

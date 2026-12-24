@@ -398,6 +398,8 @@ public final class CraftTree {
     private final long slice;
     private boolean ready = true;
     private long deadline;
+    /** В этом вызове {@link #recompute()} уже был новый поиск. Один делается всегда, иначе счёт мог бы не сдвинуться никогда. */
+    private boolean searched;
     private final Map<Object, Loaded> loaded = new HashMap<>();
     /** Выбор игрока по id ресурса: действует во всех узлах с этим ресурсом и переживает пересборку ветки. */
     private final Map<String, Pick> picks = new HashMap<>();
@@ -495,6 +497,17 @@ public final class CraftTree {
         this.autocraft = false;
     }
 
+    /** То же по частям, со своим бюджетом на вызов {@link #recompute()}. */
+    CraftTree(Stack target, World world, long sliceNanos) {
+        this.root = new Node(target.withAmount(1), null);
+        this.world = world;
+        this.deferred = true;
+        this.slice = sliceNanos;
+        this.ready = false;
+        this.nodeLimit = MAX_NODES;
+        this.autocraft = false;
+    }
+
     private CraftTree(Stack target, boolean deferred, long sliceNanos) {
         this.world = World.GAME;
         this.root = new Node(target.withAmount(1), null);
@@ -579,6 +592,7 @@ public final class CraftTree {
     /** Пересчитывает количества, распределение инвентаря и итоги. Выбор рецептов в узлах сохраняется. */
     public void recompute() {
         deadline = deferred ? System.nanoTime() + slice : 0;
+        searched = false;
         try {
             compute();
             ready = true;
@@ -1319,13 +1333,14 @@ public final class CraftTree {
             loaded.put(key, cached);
             return cached;
         }
-        if (deadline != 0 && System.nanoTime() > deadline) throw Pending.INSTANCE;
+        if (deadline != 0 && searched && System.nanoTime() > deadline) throw Pending.INSTANCE;
+        searched = true;
         boolean complete = false;
         Set<Object> madeFromThis = new HashSet<>();
         // изделия, на которые ресурс идёт вместе с другими, по рецептам их же мода: их разборка это переработка
         Set<Object> usedIn = new HashSet<>();
         List<Candidate> candidates = new ArrayList<>();
-        List<String> names = new ArrayList<>();
+        Origins origins = new Origins();
         // снимок может смениться посреди расчёта (его публикует поток индексации): в общий кеш результат
         // кладётся, только если снимок и источник остались теми, по которым он собран
         Snapshot snapAt = Indexer.snapshot();
@@ -1345,7 +1360,7 @@ public final class CraftTree {
                 for (RecipeView r : g.recipes()) {
                     if (!r.isCrafting()) {
                         // дроп и лут не выполняются игроком как рецепт: это подсказка, где добыть
-                        if (names.size() < 3 && r instanceof works.repka.rysindex.content.SourceView sv) names.add(sv.name().getString());
+                        if (r instanceof works.repka.rysindex.content.SourceView sv) origins.add(g.category().id, sv);
                         continue;
                     }
                     if (candidates.size() >= 96) continue;
@@ -1377,7 +1392,7 @@ public final class CraftTree {
         } catch (Throwable ignored) {
             // без рецептов узел считается сырьём
         }
-        Loaded result = new Loaded(candidates, madeFromThis, String.join(", ", names));
+        Loaded result = new Loaded(candidates, madeFromThis, origins.text());
         loaded.put(key, result);
         if (complete && game) Shared.put(stack, result, snapAt, srcAt);
         return result;

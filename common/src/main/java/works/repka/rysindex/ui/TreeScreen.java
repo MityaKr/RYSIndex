@@ -186,7 +186,7 @@ public final class TreeScreen extends KeyedScreen {
 
         List<Node> nodes = new ArrayList<>();
         flatten(tree.root, nodes);
-        int bodyY = py + HEADER, bodyH = ph - HEADER - footerH();
+        int bodyY = py + HEADER, bodyH = wholeRows(ph - HEADER - footerH());
         float max = Math.max(0, nodes.size() * ROW - bodyH);
         scroll = scroller.update(max);
         rows.clear();
@@ -197,13 +197,14 @@ public final class TreeScreen extends KeyedScreen {
         buildTip = null;
         for (int i = 0; i < nodes.size(); i++) {
             int y = bodyY + i * ROW - Math.round(scroll);
-            if (y + ROW < bodyY || y > bodyY + bodyH) continue;
+            if (y + ROW <= bodyY || y >= bodyY + bodyH) continue;
             Node n = nodes.get(i);
             rows.add(new Row(n, y));
             if (renderRow(g, theme, n, y, mx, my, bodyY, bodyH)) hovered = n;
         }
         g.disableScissor();
         hits.unclip();
+        scrollMark(g, theme, bodyY, bodyH, max);
 
         Stack rawHover = renderFooter(g, theme, mx, my);
         Stack orderHover = renderOrdered(g, theme, mx, my);
@@ -224,6 +225,19 @@ public final class TreeScreen extends KeyedScreen {
         else if (autocraftHot) Kit.tooltip(g, theme, List.of(tr("rysindex.tree.autocraft.tip")), mx, my);
         g.pose().popPose();
         Overlay.renderToast(this, g);
+    }
+
+    /** Высота списка целыми строками: нижняя не режется пополам, остаток места пустой. */
+    private static int wholeRows(int room) {
+        return room < ROW ? room : room - room % ROW;
+    }
+
+    /** Полоска у правого края: список длиннее окна, и видно, где ты в нём. */
+    private void scrollMark(GuiGraphics g, Theme t, int y, int h, float max) {
+        if (max <= 0) return;
+        float len = Math.max(10, h * h / (h + max));
+        float at = Math.max(0, Math.min(1, scroll / max));
+        Draw.round(g, px + pw - 5, y + (h - len) * at, 2, len, 1, Draw.alpha(t.c("text.dim"), 0.6f));
     }
 
     /** Высота итога внизу окна: с блоком «Заказать в сети», если сеть что-то закажет, и строкой «Нужны станции». */
@@ -371,9 +385,10 @@ public final class TreeScreen extends KeyedScreen {
             state = Component.translatable("rysindex.tree.ordered", Numbers.compact(n.remaining())).getString();
             stateColor = t.c("state.order");
         } else if (n.chosen() == null) {
+            // сырьё ничего не требует: оранжевое оставлено тому, что надо сделать
             state = tr(n.parent == null ? "rysindex.tree.no_recipe" : "rysindex.tree.raw");
             if (!n.sources.isEmpty()) state += " · " + Draw.ellipsize(n.sources, 110f, 12, Weight.REGULAR);
-            stateColor = t.c("state.warn");
+            stateColor = t.c("text.muted");
         } else if (n.truncated) {
             state = tr("rysindex.tree.truncated");
             stateColor = t.c("state.warn");
@@ -544,6 +559,7 @@ public final class TreeScreen extends KeyedScreen {
     private Stack renderAllTree(GuiGraphics g, Theme t, CraftTree sum, int mx, int my, int bodyY, int bodyH) {
         List<AllRow> list = new ArrayList<>();
         for (Node goal : sum.root.children) flattenAll(goal, goal.stack.id().toString(), list);
+        bodyH = wholeRows(bodyH);
         float max = Math.max(0, list.size() * ROW - bodyH);
         scroll = scroller.update(max);
         hits.clip(bodyY, bodyY + bodyH);
@@ -551,13 +567,14 @@ public final class TreeScreen extends KeyedScreen {
         Stack hover = null;
         for (int i = 0; i < list.size(); i++) {
             int y = bodyY + i * ROW - Math.round(scroll);
-            if (y + ROW < bodyY || y > bodyY + bodyH) continue;
+            if (y + ROW <= bodyY || y >= bodyY + bodyH) continue;
             AllRow r = list.get(i);
             boolean hot = renderRow(g, t, r.node(), y, mx, my, bodyY, bodyH, r.path(), 1);
             if (hot && over(mx, my, px + PAD + (r.node().depth - 1) * 12 + 9, 0, 18, height)) hover = r.node().stack;
         }
         g.disableScissor();
         hits.unclip();
+        scrollMark(g, t, bodyY, bodyH, max);
         return hover;
     }
 
@@ -593,7 +610,7 @@ public final class TreeScreen extends KeyedScreen {
             float w = Kit.capsWidth(h, 10, 0.4f);
             Kit.caps(g, t, Draw.ellipsize(h, COL - 4, 10, Weight.MEDIUM), firstCol + (i + 1) * COL - Math.min(w, COL - 4), hy, 10, 0.4f);
         }
-        int top = bodyY + 14, height = bodyH - 14;
+        int top = bodyY + 14, height = wholeRows(bodyH - 14);
         Kit.divider(g, t, px + PAD, top - 0.5f, pw - PAD * 2);
         float max = Math.max(0, leaves.size() * ROW - height);
         scroll = scroller.update(max);
@@ -602,7 +619,7 @@ public final class TreeScreen extends KeyedScreen {
         Stack hover = null;
         for (int i = 0; i < leaves.size(); i++) {
             int y = top + i * ROW - Math.round(scroll);
-            if (y + ROW < top || y > top + height) continue;
+            if (y + ROW <= top || y >= top + height) continue;
             CraftTree.Leaf l = leaves.get(i);
             boolean hov = my >= top && my < top + height && over(mx, my, px + 4, y, pw - 8, ROW);
             if (hov) Draw.round(g, px + 5, y, pw - 10, ROW - 1, 4.5f, Draw.alpha(t.c("slot.hover"), 0.5f));
@@ -638,6 +655,7 @@ public final class TreeScreen extends KeyedScreen {
         }
         g.disableScissor();
         hits.unclip();
+        scrollMark(g, t, top, height, max);
         return hover;
     }
 
@@ -765,7 +783,7 @@ public final class TreeScreen extends KeyedScreen {
 
     @Nullable
     private Node nodeAt(double mx, double my) {
-        int bodyY = py + HEADER, bodyH = ph - HEADER - footerH();
+        int bodyY = py + HEADER, bodyH = wholeRows(ph - HEADER - footerH());
         if (my < bodyY || my >= bodyY + bodyH) return null;
         for (Row r : rows) if (my >= r.y && my < r.y + ROW && mx >= px + 4 && mx < px + pw - 4) return r.node;
         return null;

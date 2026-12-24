@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -356,6 +355,7 @@ public final class Board {
             goalsChanged();
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not read the goals board: {}", e.toString());
+            PlayerFiles.setAside(file);
         }
     }
 
@@ -397,10 +397,7 @@ public final class Board {
         try {
             DynamicOps<JsonElement> ops = mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
             JsonArray array = write(GOALS, ops);
-            Files.createDirectories(Config.dir());
-            try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-                GSON.toJson(array, w);
-            }
+            PlayerFiles.write(file(), GSON, array);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not save the goals board: {}", e.toString());
         }

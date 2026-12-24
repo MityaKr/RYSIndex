@@ -63,6 +63,8 @@ public final class RateCalc {
         public int built;
         /** У рецепта нет времени: темп можно задать вручную. */
         public boolean untimed;
+        /** Времени тут и не бывает: шаг делают руками на верстаке или другой мгновенной станции ({@link Handwork}). */
+        public boolean byHand;
         /** Что нужно один раз, а не в минуту: пресс-форма, катализатор, инструмент. */
         public final List<Stack> kept = new ArrayList<>();
 
@@ -335,6 +337,7 @@ public final class RateCalc {
             return p;
         }
         i.untimed = true;
+        i.byHand = Handwork.is(option.category.id, option.category.stations);
         String k = i.prefKey();
         RatePrefs.Step step = k == null ? null : prefs.stepOrNull(k);
         RateGoals.Tempo data = RateGoals.tempo(recipe.id());

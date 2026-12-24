@@ -399,19 +399,10 @@ public final class RateScreen extends KeyedScreen {
         int nx = x0 + 22;
         boolean raw = s.kind != RateModel.Kind.MADE || n.repeat;
         String name = stack == null ? String.valueOf(n.key) : stack.name().getString();
-        String sub = sub(info, s, n);
-        int nameRoom = colRate() - 64 - nx;
-        float tagX;
-        if (sub.isEmpty()) {
-            String shown = Draw.ellipsize(name, nameRoom, 12.5f, Weight.REGULAR);
-            Draw.label(g, shown, nx, cy, 12.5f, Weight.REGULAR, raw ? t.c("text.body") : t.c("text.primary"));
-            tagX = nx + Draw.labelWidth(shown, 12.5f, Weight.REGULAR) + 4;
-        } else {
-            String shown = Draw.ellipsize(name, nameRoom, 12.5f, Weight.REGULAR);
-            Draw.label(g, shown, nx, cy - 3.5f, 12.5f, Weight.REGULAR, raw ? t.c("text.body") : t.c("text.primary"));
-            Draw.label(g, Draw.ellipsize(sub, nameRoom, 10.5f, Weight.REGULAR), nx, cy + 4f, 10.5f, Weight.REGULAR, t.c("text.dim"));
-            tagX = nx + Draw.labelWidth(shown, 12.5f, Weight.REGULAR) + 4;
-        }
+        // станцию называет колонка «Машина», под предметом её не повторяем
+        String shown = Draw.ellipsize(name, colRate() - 64 - nx, 12.5f, Weight.REGULAR);
+        Draw.label(g, shown, nx, cy, 12.5f, Weight.REGULAR, raw ? t.c("text.body") : t.c("text.primary"));
+        float tagX = nx + Draw.labelWidth(shown, 12.5f, Weight.REGULAR) + 4;
         // метки сырья
         String tag = null;
         String tone = "mute";
@@ -422,7 +413,7 @@ public final class RateScreen extends KeyedScreen {
             tag = tr("rysindex.rate.tag.loop");
             tone = "tag";
         } else if (n.repeat) tag = tr("rysindex.rate.tag.repeat");
-        if (tag != null && tagX + 30 < colRate() - 50 && sub.isEmpty()) chip(g, t, tag, tone, tagX, cy);
+        if (tag != null && tagX + 30 < colRate() - 50) chip(g, t, tag, tone, tagX, cy);
         // темп
         String rate = RateCalc.num(n.rate);
         String u = stack == null ? "" : RateCalc.unit(stack);
@@ -457,10 +448,8 @@ public final class RateScreen extends KeyedScreen {
             if (mods > 0 && mxp < colMach() - 70) mxp += chip(g, t, Component.translatable("rysindex.rate.chip.modules", mods).getString(), "mod", mxp, cy) + 3;
             if (info.rate.capped() && mxp < colMach() - 60) chip(g, t, tr("rysindex.rate.chip.cap"), "warn", mxp, cy);
         }
-        float chipEnd = 0;
-        if (info.untimed && mxp < colMach() - 50) {
-            String m = info.manual > 0 ? RateCalc.num(info.manual) + " " + RateCalc.unit(info.stack) : tr("rysindex.rate.chip.no_time");
-            chipEnd = mxp + chip(g, t, m, info.manual > 0 ? "mute" : "warn", mxp, cy);
+        if (info.untimed && info.manual > 0 && mxp < colMach() - 50) {
+            chip(g, t, RateCalc.num(info.manual) + " " + RateCalc.unit(info.stack), "mute", mxp, cy);
         }
         // машин и загрузка
         if (s.counted() && s.machines > 0) {
@@ -479,10 +468,10 @@ public final class RateScreen extends KeyedScreen {
             Draw.round(g, tx, cy - 1, 22, 2, 1, t.c("slot.bg"));
             Draw.round(g, tx, cy - 1, 22 * (float) Math.min(1, s.load), 2, 1, t.c("state.ok"));
         } else if (!s.counted()) {
-            String nd = tr("rysindex.rate.no_data");
-            float nx0 = colMach() - Draw.labelWidth(nd, 10.5f, Weight.REGULAR);
-            // у длинного имени пометка «темп не задан» доходит сюда и говорит то же самое
-            if (nx0 >= chipEnd + 3) Draw.label(g, nd, nx0, cy, 10.5f, Weight.REGULAR, t.c("text.dim"));
+            // вместо числа машин: руками на верстаке считать нечего, а время неизвестной станции игрок задаёт щелчком по строке
+            String why = tr(info.byHand ? "rysindex.rate.by_hand" : "rysindex.rate.chip.no_time");
+            if (info.byHand) Draw.label(g, why, colMach() - Draw.labelWidth(why, 10.5f, Weight.REGULAR), cy, 10.5f, Weight.REGULAR, t.c("text.dim"));
+            else chip(g, t, why, "warn", colMach() - chipWidth(why), cy);
         }
     }
 
@@ -491,11 +480,6 @@ public final class RateScreen extends KeyedScreen {
         String stage = RateCalc.builtLabel(info);
         if (!stage.isEmpty() && stage.equals(RateCalc.stageLabel(info))) return tr("rysindex.rate.built_same");
         return stage.isEmpty() ? "" : Component.translatable("rysindex.rate.built", stage).getString();
-    }
-
-    private String sub(@Nullable RateCalc.Info info, RateModel.Step s, RateModel.Node n) {
-        if (info == null || n.repeat || s.kind != RateModel.Kind.MADE) return "";
-        return info.option == null ? "" : info.option.category.title.getString();
     }
 
     // ---------------------------------------------------------------- машины
@@ -551,7 +535,8 @@ public final class RateScreen extends KeyedScreen {
             }
             String count = s.counted() ? Integer.toString(s.machines) : "—";
             Draw.label(g, count, cCount - Draw.labelWidth(count, 14, Weight.SEMIBOLD), cy, 14, Weight.SEMIBOLD, t.c("text.primary"));
-            String power = s.energy > RateModel.EPS ? Units.energyPerTick(s.energy) : s.rotation > RateModel.EPS ? RateCalc.num(s.rotation) + " SU" : tr("rysindex.rate.no_data");
+            String power = s.energy > RateModel.EPS ? Units.energyPerTick(s.energy) : s.rotation > RateModel.EPS ? RateCalc.num(s.rotation) + " SU"
+                : tr(info.byHand && info.manual <= 0 ? "rysindex.rate.by_hand" : "rysindex.rate.no_data");
             int pr = Math.min(cPower, mainR);
             Draw.label(g, power, pr - Draw.labelWidth(power, 12, Weight.REGULAR), cy, 12, Weight.REGULAR,
                 s.energy > RateModel.EPS || s.rotation > RateModel.EPS ? t.c("text.body") : t.c("text.dim"));
@@ -715,8 +700,12 @@ public final class RateScreen extends KeyedScreen {
             }
             y = callout(g, t, tr("rysindex.rate.waste_warn"), x, y + 2, w);
         }
-        if (!r.untimed.isEmpty()) {
-            y = callout(g, t, Component.translatable("rysindex.rate.untimed", r.untimed.size()).getString(), x, y + 4, w);
+        // руками на верстаке машин не бывает: считаются только шаги, время которых можно задать
+        long unknown = r.untimed.stream().map(calc::info).filter(i -> i == null || !i.byHand).count();
+        if (unknown > 0) {
+            String line = Component.translatable("rysindex.rate.untimed", unknown).getString();
+            Draw.label(g, Draw.ellipsize(line, w, 11, Weight.REGULAR), x, y + 6, 11, Weight.REGULAR, t.c("text.muted"));
+            y += 14;
         }
         return y;
     }
@@ -821,7 +810,7 @@ public final class RateScreen extends KeyedScreen {
         // темп вручную
         if (info.untimed && prefKey != null) {
             y = section(g, t, tr("rysindex.rate.manual_title"), x, y, w);
-            y = note(g, t, tr(info.manualFromData ? "rysindex.rate.manual_data" : "rysindex.rate.manual_hint"), x, y, w, t.c("text.muted"));
+            y = note(g, t, tr(info.manualFromData ? "rysindex.rate.manual_data" : info.byHand ? "rysindex.rate.manual_hand" : "rysindex.rate.manual_hint"), x, y, w, t.c("text.muted"));
             double cur = info.manual;
             Kit.stepper(g, t, hits, x, y + 2, 70, cur > 0 ? RateCalc.num(cur) : "—", mx, my,
                 () -> setManual(prefKey, Math.max(0, cur - manualStep(cur))), () -> setManual(prefKey, cur + manualStep(cur)));
@@ -976,7 +965,7 @@ public final class RateScreen extends KeyedScreen {
     }
 
     private float chip(GuiGraphics g, Theme t, String text, String tone, float x, float cy) {
-        float w = Draw.labelWidth(text, 10.5f, Weight.MEDIUM) + 7;
+        float w = chipWidth(text);
         int bg, fg;
         switch (tone) {
             case "mod" -> { bg = t.c("chip.mod.bg"); fg = t.c("chip.mod.fg"); }
@@ -988,6 +977,10 @@ public final class RateScreen extends KeyedScreen {
         Draw.round(g, x, cy - 5, w, 10, 3f, bg);
         Draw.label(g, text, x + 3.5f, cy, 10.5f, Weight.MEDIUM, fg);
         return w;
+    }
+
+    private static float chipWidth(String text) {
+        return Draw.labelWidth(text, 10.5f, Weight.MEDIUM) + 7;
     }
 
     private float tier(GuiGraphics g, Theme t, String text, float x, float cy) {

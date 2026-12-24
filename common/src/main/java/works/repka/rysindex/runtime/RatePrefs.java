@@ -3,7 +3,6 @@ package works.repka.rysindex.runtime;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +53,7 @@ public final class RatePrefs {
                     instance = GSON.fromJson(r, RatePrefs.class);
                 } catch (Exception e) {
                     RYSIndex.LOG.warn("Rate calculator settings could not be read: {}", e.toString());
+                    PlayerFiles.setAside(file);
                 }
             }
             if (instance == null) instance = new RatePrefs();
@@ -71,10 +71,7 @@ public final class RatePrefs {
         instance.steps.values().removeIf(Step::empty);
         Path file = file();
         try {
-            Files.createDirectories(file.getParent());
-            try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                GSON.toJson(instance, w);
-            }
+            PlayerFiles.write(file, GSON, instance);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Rate calculator settings could not be saved: {}", e.toString());
         }

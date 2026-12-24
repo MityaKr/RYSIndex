@@ -3,7 +3,6 @@ package works.repka.rysindex.runtime;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -128,6 +127,7 @@ public final class Config {
                     instance = GSON.fromJson(r, Config.class);
                 } catch (Exception e) {
                     RYSIndex.LOG.warn("Could not read the settings, defaults are used: {}", e.toString());
+                    PlayerFiles.setAside(file);
                 }
             }
             if (instance == null) instance = new Config();
@@ -175,10 +175,7 @@ public final class Config {
     public static synchronized void save() {
         if (instance == null) return;
         try {
-            Files.createDirectories(dir());
-            try (Writer w = Files.newBufferedWriter(dir().resolve("config.json"), StandardCharsets.UTF_8)) {
-                GSON.toJson(instance, w);
-            }
+            PlayerFiles.write(dir().resolve("config.json"), GSON, instance);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not save the settings: {}", e.toString());
         }

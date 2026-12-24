@@ -6,7 +6,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.Reader;
-import java.io.Writer;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -268,6 +267,7 @@ public final class Stations {
             readIds(root, "opened", OPENED::add);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not read the stations: {}", e.toString());
+            PlayerFiles.setAside(file);
         }
         // ответы до загрузки (без отметок) устарели; если их не было, версия не меняется и деревья не сбрасываются
         if (!CACHE.isEmpty()) changed();
@@ -291,10 +291,7 @@ public final class Stations {
         root.add("missing", missing);
         root.add("opened", opened);
         try {
-            Files.createDirectories(Config.dir());
-            try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-                GSON.toJson(root, w);
-            }
+            PlayerFiles.write(file(), GSON, root);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not save the stations: {}", e.toString());
         }

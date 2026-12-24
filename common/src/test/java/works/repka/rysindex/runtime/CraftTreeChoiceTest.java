@@ -106,6 +106,21 @@ class CraftTreeChoiceTest {
         assertEquals(1, nugget.crafts);
     }
 
+    /** Обход известной части съел весь срок: за вызов всё равно находится один новый ресурс, и счёт заканчивается (24.12). */
+    @Test
+    void slowTreeStillFinishes() {
+        smeltRaw();
+        CraftTree tree = new CraftTree(new ItemRes(new ItemStack(Items.LANTERN)), world, -1);
+        int known = -1;
+        for (int call = 0; call < 100 && !tree.ready(); call++) {
+            tree.recompute();
+            assertTrue(tree.ready() || tree.examined() > known, "вызов " + call + " ничего не нашёл");
+            known = tree.examined();
+        }
+        assertTrue(tree.ready());
+        assertRecipe("minecraft:iron_nugget", child(tree.root, Items.IRON_NUGGET));
+    }
+
     @Test
     void nuggetWithoutIngots() {
         smeltRaw();

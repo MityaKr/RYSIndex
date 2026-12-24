@@ -6,7 +6,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -124,6 +123,7 @@ public final class RecipeDefaults {
             }
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not read the default recipes: {}", e.toString());
+            PlayerFiles.setAside(file);
         }
     }
 
@@ -131,10 +131,7 @@ public final class RecipeDefaults {
         JsonObject root = new JsonObject();
         PLAYER.forEach((k, v) -> root.add(k, v.toJson()));
         try {
-            Files.createDirectories(Config.dir());
-            try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-                GSON.toJson(root, w);
-            }
+            PlayerFiles.write(file(), GSON, root);
         } catch (Exception e) {
             RYSIndex.LOG.warn("Could not save the default recipes: {}", e.toString());
         }
