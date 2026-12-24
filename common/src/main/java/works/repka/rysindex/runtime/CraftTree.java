@@ -314,7 +314,7 @@ public final class CraftTree {
     }
 
     /** Всё дорогое про один ресурс: его рецепты и что из него делается. От места узла в дереве не зависит. */
-    private record Loaded(List<Candidate> candidates, Set<Object> madeFromThis, String sources) {}
+    private record Loaded(List<Candidate> candidates, Set<Object> madeFromThis, String sources, boolean fromMobs) {}
 
     /** О рецепте всё, что не зависит от места узла в дереве; поля те же, что у {@link Option}. */
     private record Candidate(Category category, RecipeView recipe, Takes takes, List<Ing> inputs, boolean unpacking, boolean singleKind, boolean recycling,
@@ -924,6 +924,7 @@ public final class CraftTree {
     /**
      * Из взаимозаменяемых вариантов берём тот, что уже есть у игрока, потом тот, что добывается в мире, потом первый,
      * который вообще можно получить: сборки сводят одинаковые пластины к одной, и у остальных рецептов не остаётся.
+     * Породы дерева между собой равны, из них берётся порода игрока, а без неё дуб, см. {@link #wood}.
      */
     private Stack pick(@org.jetbrains.annotations.Nullable Node node, Ing ing) {
         return pick(node, ing, Set.of());
@@ -936,12 +937,84 @@ public final class CraftTree {
         }
         Stack first = ing.options.get(0);
         if (ing.options.size() == 1) return first;
-        for (Stack o : ing.options) if (world.nature(o) != null && !isAncestor(node, o) && !path.contains(o.key())) return o;
+        for (Stack o : ing.options) if (world.nature(o) != null && !isAncestor(node, o) && !path.contains(o.key())) return wood(node, ing, path, o);
         for (int i = 0; i < Math.min(PICK_LIMIT, ing.options.size()); i++) {
             Stack o = ing.options.get(i);
-            if (!isAncestor(node, o) && !path.contains(o.key()) && obtainable(o)) return o;
+            if (!isAncestor(node, o) && !path.contains(o.key()) && obtainable(o)) return wood(node, ing, path, o);
         }
         return first;
+    }
+
+    /** Предметы, которые бывают из любой породы; первые два дают породу, которая есть у игрока. */
+    private static final List<net.minecraft.tags.TagKey<Item>> WOODS = java.util.stream.Stream.of("logs", "planks", "wooden_slabs", "wooden_stairs",
+            "wooden_fences", "fence_gates", "wooden_doors", "wooden_trapdoors", "wooden_pressure_plates", "wooden_buttons", "saplings", "leaves")
+        .map(t -> net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.ResourceLocation.withDefaultNamespace(t))).toList();
+    private static final String STRIPPED = "stripped_";
+
+    /** Брёвна и доски из запаса; список собран по этому {@link #pool}, сколько их осталось, смотрим в нём. */
+    private final List<Item> timber = new ArrayList<>();
+    private Map<Object, Long> timberOf;
+
+    /**
+     * Рецепту годится любая порода, и первой в теге стоит случайная (акация). Своя порода лучше: бревно акации в рюкзаке
+     * это уже половина досок. Нет никакой, берётся дуб. Не из дерева или дуба среди вариантов нет: остаётся {@code found}.
+     */
+    private Stack wood(@org.jetbrains.annotations.Nullable Node node, Ing ing, Set<Object> path, Stack found) {
+        net.minecraft.tags.TagKey<Item> kind = woodKind(found);
+        if (kind == null) return found;
+        boolean natural = world.nature(found) != null;
+        Stack own = null, oak = null, strippedOak = null;
+        for (Stack o : ing.options) {
+            if (o.item().isEmpty() || !o.item().is(kind) || isAncestor(node, o) || path.contains(o.key())) continue;
+            String name = o.id().getPath();
+            boolean vanilla = o.namespace().equals("minecraft"), isOak = vanilla && name.startsWith("oak_"),
+                isStripped = vanilla && name.startsWith(STRIPPED + "oak_");
+            boolean mine = (own == null || isOak || isStripped) && ownsWood(o, kind);
+            if (!mine && !(isOak && oak == null) && !(isStripped && strippedOak == null)) continue;
+            if (!mine && natural ? world.nature(o) == null : !obtainable(o)) continue;
+            // и дуб, и другая порода на руках: дуб
+            if (mine && (isOak || isStripped)) return o;
+            if (mine) own = o;
+            else if (isOak) oak = o;
+            else strippedOak = o;
+        }
+        return own != null ? own : oak != null ? oak : strippedOak != null ? strippedOak : found;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.tags.TagKey<Item> woodKind(Stack stack) {
+        if (stack.item().isEmpty()) return null;
+        for (net.minecraft.tags.TagKey<Item> t : WOODS) if (stack.item().is(t)) return t;
+        return null;
+    }
+
+    /** Лежит ли у игрока бревно этой породы, а для изделия из досок и сами доски. */
+    private boolean ownsWood(Stack option, net.minecraft.tags.TagKey<Item> kind) {
+        if (timberOf != pool) {
+            timberOf = pool;
+            timber.clear();
+            for (Object key : pool.keySet()) {
+                if (key instanceof Item item && (item.builtInRegistryHolder().is(WOODS.get(0)) || item.builtInRegistryHolder().is(WOODS.get(1)))) timber.add(item);
+            }
+        }
+        if (timber.isEmpty() || kind == WOODS.get(10) || kind == WOODS.get(11)) return false;
+        boolean raw = kind == WOODS.get(0) || kind == WOODS.get(1);
+        String wood = species(option.id());
+        for (Item item : timber) {
+            if (pool.getOrDefault(item, 0L) <= 0 || raw && !item.builtInRegistryHolder().is(WOODS.get(0))) continue;
+            if (species(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item)).equals(wood)) return true;
+        }
+        return false;
+    }
+
+    private static final java.util.regex.Pattern WOOD_SHAPE = java.util.regex.Pattern.compile(
+        "_(log|wood|stem|hyphae|block|planks|slab|stairs|fence|fence_gate|door|trapdoor|pressure_plate|button)$");
+
+    /** Порода по id вместе с модом: {@code minecraft:stripped_acacia_log} и {@code minecraft:acacia_planks} это {@code minecraft:acacia}. */
+    private static String species(net.minecraft.resources.ResourceLocation id) {
+        String name = id.getPath();
+        if (name.startsWith(STRIPPED)) name = name.substring(STRIPPED.length());
+        return id.getNamespace() + ":" + WOOD_SHAPE.matcher(name).replaceFirst("");
     }
 
     private static boolean isAncestor(@org.jetbrains.annotations.Nullable Node node, Stack stack) {
@@ -1109,10 +1182,13 @@ public final class CraftTree {
 
     /** Рецепт складывает: один вид входа, и потрачено больше, чем вышло. */
     private static boolean joins(Candidate c, Object key) {
-        if (!c.singleKind()) return false;
+        return c.singleKind() && joins(c.inputs(), c.recipe(), key);
+    }
+
+    private static boolean joins(List<Ing> inputs, RecipeView recipe, Object key) {
         long in = 0;
-        for (Ing ing : c.inputs()) if (!ing.isEmpty()) in += Math.max(1, ing.options.get(0).amount);
-        return in > perCraft(c.recipe(), key);
+        for (Ing ing : inputs) if (!ing.isEmpty()) in += Math.max(1, ing.options.get(0).amount);
+        return in > perCraft(recipe, key);
     }
 
     /** Рецепт дробит: один вид входа, и на выходе ресурса больше, чем потрачено. */
@@ -1392,7 +1468,7 @@ public final class CraftTree {
         } catch (Throwable ignored) {
             // без рецептов узел считается сырьём
         }
-        Loaded result = new Loaded(candidates, madeFromThis, origins.text());
+        Loaded result = new Loaded(candidates, madeFromThis, origins.text(), origins.fromMobs());
         loaded.put(key, result);
         if (complete && game) Shared.put(stack, result, snapAt, srcAt);
         return result;
@@ -1508,7 +1584,8 @@ public final class CraftTree {
      *   <li>разборка обратимой пары (блок в слитки), если целое лежит у игрока и его хватает на всё нужное;</li>
      *   <li>если своего рецепта нет, а предмет добывается с мобов, из блоков или сундуков, он считается сырьём: в больших
      *       сборках у нити или кости десятки рецептов из чужих модов, и дерево уходило в них вместо «убить паука».
-     *       Металл сюда не входит: слиток с зомби это случайность, а не путь;</li>
+     *       Металл сюда не входит: слиток с зомби это случайность, а не путь. Свой рецепт, который лишь складывает
+     *       другую добычу в эту (четыре кроличьи шкурки в кожу), тоже уступает мобу, см. {@link #packsLoot};</li>
      *   <li>самый дешёвый способ: станция, которая есть, раньше неизвестной и той, которой нет, непостроенная машина
      *       последняя, и чем выше ступень, тем дальше. Свой рецепт (мод предмета) раньше чужого, плавка добытого раньше
      *       обоих. Рецепт самой сборки (kubejs) равен своему. Форма, которую ещё надо сделать, стоит дороже чужого
@@ -1578,7 +1655,7 @@ public final class CraftTree {
         Rated best = cheapest(node, usual);
         if (!anyOwn && !top && drops(node) && !(best != null && best.access <= MISSING
             && (isMetal(node.stack) || best.option.fromNature && best.access <= BASIC))) return -1;
-        if (best != null) return best.index;
+        if (best != null) return !top && packsLoot(node, best.option) ? -1 : best.index;
         if (side != null) return top ? side.index : -1;
         return last == null ? -1 : last.index;
     }
@@ -1597,6 +1674,35 @@ public final class CraftTree {
     /** Узел выпадает с мобов, из блоков или лежит в сундуках. */
     private static boolean drops(Node node) {
         return node.sources != null && !node.sources.isEmpty();
+    }
+
+    /**
+     * Предмет выпадает с мобов, а рецепт только складывает в него другую добычу, которой уходит больше, чем выходит: проще
+     * убить корову, чем четырёх кроликов. Костная мука из кости сюда не входит (её выходит больше), рецепт самой сборки
+     * тоже: такой путь она задумала. Есть нужное на руках, рецепт в силе.
+     */
+    private boolean packsLoot(Node node, Option o) {
+        if (isPack(o.recipe) || !loaded(node.stack).fromMobs() || isMetal(node.stack) || isEquipment(node.stack)) return false;
+        List<Ing> inputs = o.takes.inputs();
+        if (distinctKinds(inputs) != 1 || !joins(inputs, o.recipe, node.stack.key())) return false;
+        for (Ing ing : inputs) {
+            if (ing.isEmpty()) continue;
+            Stack pick = pick(node, ing);
+            if (pool.getOrDefault(pick.key(), 0L) > 0 || !onlyLoot(pick)) return false;
+        }
+        return true;
+    }
+
+    /** Ресурс только выпадает: в мире его не добыть, своего рецепта и рецепта сборки у него нет. */
+    private boolean onlyLoot(Stack stack) {
+        if (world.nature(stack) != null || isOre(stack)) return false;
+        Loaded info = loaded(stack);
+        if (info.sources().isEmpty()) return false;
+        for (Candidate c : info.candidates()) {
+            if (c.transfer() || c.recycling() || c.side() || c.unpacking()) continue;
+            if (isPack(c.recipe()) || c.recipe().id() != null && c.recipe().id().getNamespace().equals(stack.namespace())) return false;
+        }
+        return true;
     }
 
     /** Нужна ли рецепту форма, которой нет ни в запасе, ни в мире: её саму придётся делать. */

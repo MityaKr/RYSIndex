@@ -2,6 +2,13 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.29 (24.12.2026)
+
+* Дерево: если годится любая порода дерева, берётся та, что у тебя есть, а без неё дуб. Раньше путь мог вести через акацию.
+* Дерево: кожа теперь добыча с коров, а не четыре кроличьи шкурки. Лежат шкурки в рюкзаке, дерево предложит их.
+* EN: Tree: when any wood fits, it takes the one you have, and oak if you have none. Before, the way could lead through acacia.
+* EN: Tree: leather now comes from cows, not from four rabbit hides. With hides in your backpack the tree still offers them.
+
 ## 0.3.28 (24.12.2026)
 
 * «Все цели» и большие деревья всегда досчитываются: счётчик загрузки больше не застывает на слабом компьютере.

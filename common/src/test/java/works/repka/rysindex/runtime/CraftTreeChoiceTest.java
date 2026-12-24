@@ -68,6 +68,8 @@ class CraftTreeChoiceTest {
         tag(tags, "c:ingots", Items.IRON_INGOT, Items.GOLD_INGOT);
         tag(tags, "c:storage_blocks", Items.IRON_BLOCK, Items.HAY_BLOCK);
         tag(tags, "c:raw_materials", Items.RAW_IRON);
+        tag(tags, "minecraft:logs", Items.ACACIA_LOG, Items.BIRCH_LOG, Items.OAK_LOG, Items.STRIPPED_ACACIA_LOG, Items.STRIPPED_OAK_LOG);
+        tag(tags, "minecraft:planks", Items.ACACIA_PLANKS, Items.BIRCH_PLANKS, Items.OAK_PLANKS);
         BuiltInRegistries.ITEM.bindTags(tags);
         SMELTING.stations.add(new ItemRes(new ItemStack(Items.FURNACE)));
     }
@@ -819,6 +821,98 @@ class CraftTreeChoiceTest {
         info.option = node.chosen();
         info.source = info.option.recipe.rateSource();
         assertEquals(MILL.title.getString(), RateCalc.machineName(info));
+    }
+
+    // ---- 0.3.29: порода дерева и кожа из шкурок ----
+
+    /** Корпус Create: любое обтёсанное бревно, и первой в теге стоит акация. */
+    @Test
+    void oakIsTheDefaultWood() {
+        for (String wood : new String[] {"acacia", "birch", "oak"}) {
+            Item log = BuiltInRegistries.ITEM.get(ResourceLocation.parse(wood + "_log"));
+            craft("minecraft:" + wood + "_planks", BuiltInRegistries.ITEM.get(ResourceLocation.parse(wood + "_planks")), 4, log);
+            mined(log);
+        }
+        craft("minecraft:stripped_acacia_log", Items.STRIPPED_ACACIA_LOG, 1, Items.ACACIA_LOG);
+        craft("minecraft:stripped_oak_log", Items.STRIPPED_OAK_LOG, 1, Items.OAK_LOG);
+        world.add(new Recipe("minecraft:casing", CRAFTING, 0, Items.BRICK, 1, List.of(any(Items.STRIPPED_ACACIA_LOG, Items.STRIPPED_OAK_LOG), any(Items.CLAY_BALL))));
+        world.add(new Recipe("minecraft:barrel", CRAFTING, 0, Items.BARREL, 1, List.of(any(Items.ACACIA_PLANKS, Items.BIRCH_PLANKS, Items.OAK_PLANKS))));
+        world.add(new Recipe("minecraft:charcoal", SMELTING, 200, Items.CHARCOAL, 1, List.of(any(Items.ACACIA_LOG, Items.BIRCH_LOG, Items.OAK_LOG))));
+        child(tree(Items.BRICK).root, Items.STRIPPED_OAK_LOG);
+        child(tree(Items.BARREL).root, Items.OAK_PLANKS);
+        child(tree(Items.CHARCOAL).root, Items.OAK_LOG);
+        // своя порода раньше дуба: доски, бревно под доски, бревно под обтёсанное
+        world.have.put(Items.BIRCH_PLANKS, 1);
+        assertTrue(child(tree(Items.BARREL).root, Items.BIRCH_PLANKS).satisfied());
+        world.have.clear();
+        world.have.put(Items.BIRCH_LOG, 1);
+        assertTrue(child(child(tree(Items.BARREL).root, Items.BIRCH_PLANKS), Items.BIRCH_LOG).satisfied());
+        // берёзы среди обтёсанных нет
+        child(tree(Items.BRICK).root, Items.STRIPPED_OAK_LOG);
+        world.have.put(Items.ACACIA_LOG, 1);
+        assertTrue(child(child(tree(Items.BRICK).root, Items.STRIPPED_ACACIA_LOG), Items.ACACIA_LOG).satisfied());
+        // и дуб тоже есть: дуб
+        world.have.put(Items.OAK_LOG, 1);
+        assertTrue(child(child(tree(Items.BRICK).root, Items.STRIPPED_OAK_LOG), Items.OAK_LOG).satisfied());
+        assertTrue(child(child(tree(Items.BARREL).root, Items.OAK_PLANKS), Items.OAK_LOG).satisfied());
+    }
+
+    /** Дуба среди вариантов нет или его негде взять: остаётся первая порода, а не дерево порядка не меняет. */
+    @Test
+    void woodRuleIsNarrow() {
+        world.add(new Recipe("minecraft:barrel", CRAFTING, 0, Items.BARREL, 1, List.of(any(Items.ACACIA_LOG, Items.BIRCH_LOG))));
+        world.add(new Recipe("minecraft:charcoal", SMELTING, 200, Items.CHARCOAL, 1, List.of(any(Items.ACACIA_LOG, Items.OAK_LOG))));
+        world.add(new Recipe("minecraft:torch", CRAFTING, 0, Items.SOUL_TORCH, 1, List.of(any(Items.COAL, Items.OAK_LOG))));
+        mined(Items.ACACIA_LOG);
+        mined(Items.COAL);
+        child(tree(Items.BARREL).root, Items.ACACIA_LOG);
+        child(tree(Items.CHARCOAL).root, Items.ACACIA_LOG);
+        mined(Items.OAK_LOG);
+        child(tree(Items.SOUL_TORCH).root, Items.COAL);
+        child(tree(Items.CHARCOAL).root, Items.OAK_LOG);
+    }
+
+    /** Кожа с коровы ближе, чем из четырёх кроличьих шкурок. */
+    @Test
+    void leatherComesFromCowsNotFromRabbitHides() {
+        craft("minecraft:leather", Items.LEATHER, 1, repeat(Items.RABBIT_HIDE, 4));
+        craft("minecraft:item_frame", Items.ITEM_FRAME, 1, Items.LEATHER);
+        // пока о добыче ничего не известно, путь прежний
+        assertRecipe("minecraft:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
+        zombieDrops(Items.RABBIT_HIDE);
+        assertRecipe("minecraft:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
+        zombieDrops(Items.LEATHER);
+        Node leather = child(tree(Items.ITEM_FRAME).root, Items.LEATHER);
+        assertNull(leather.chosen());
+        assertFalse(leather.sources.isEmpty());
+        // сама кожа как цель, шкурки в рюкзаке, выбор игрока и рецепт по умолчанию главнее
+        assertRecipe("minecraft:leather", tree(Items.LEATHER).root);
+        world.have.put(Items.RABBIT_HIDE, 1);
+        assertRecipe("minecraft:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
+        world.have.clear();
+        CraftTree tree = tree(Items.ITEM_FRAME);
+        tree.choose(child(tree.root, Items.LEATHER), world.recipe("minecraft:leather"));
+        assertRecipe("minecraft:leather", child(tree.root, Items.LEATHER));
+        world.preferred.put(Items.LEATHER, RecipeRef.of(CRAFTING, world.recipe("minecraft:leather")));
+        assertRecipe("minecraft:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
+    }
+
+    /** Костная мука выпадает из рыбы, но из кости её три; сырьё со своим рецептом и рецепт сборки правила не касаются. */
+    @Test
+    void lootRuleIsNarrow() {
+        craft("minecraft:bone_meal", Items.BONE_MEAL, 3, Items.BONE);
+        craft("minecraft:white_dye", Items.WHITE_DYE, 1, Items.BONE_MEAL);
+        zombieDrops(Items.BONE);
+        zombieDrops(Items.BONE_MEAL);
+        assertRecipe("minecraft:bone_meal", child(tree(Items.WHITE_DYE).root, Items.BONE_MEAL));
+        craft("minecraft:item_frame", Items.ITEM_FRAME, 1, Items.LEATHER);
+        craft("kubejs:leather", Items.LEATHER, 1, repeat(Items.ROTTEN_FLESH, 4));
+        craft("minecraft:leather", Items.LEATHER, 1, repeat(Items.RABBIT_HIDE, 4));
+        for (Item i : List.of(Items.LEATHER, Items.ROTTEN_FLESH, Items.RABBIT_HIDE)) zombieDrops(i);
+        assertRecipe("kubejs:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
+        world.recipes.remove(world.recipe("kubejs:leather"));
+        craft("minecraft:rabbit_hide", Items.RABBIT_HIDE, 1, Items.STRING, Items.CLAY_BALL);
+        assertRecipe("minecraft:leather", child(tree(Items.ITEM_FRAME).root, Items.LEATHER));
     }
 
     // ---- мир теста ----

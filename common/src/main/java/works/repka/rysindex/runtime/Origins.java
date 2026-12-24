@@ -45,6 +45,11 @@ final class Origins {
         if (to.size() < LIMIT) to.add(view.name().getString());
     }
 
+    /** Выпадает ли предмет с мобов, а не только из блоков, сундуков или рыбалки. */
+    boolean fromMobs() {
+        return !mobs.isEmpty();
+    }
+
     /** Строка источников или пусто, если предмет нигде не выпадает. */
     String text() {
         List<String> out = new ArrayList<>(blocks);
