@@ -11,7 +11,7 @@
 - an item list with search and filters
 - recipes, uses and sources: drops, chests, trading, ores
 - a crafting tree that counts what you already have
-- a production planner and route comparison
+- a rate calculator and route comparison
 - on-screen goals and bookmarks with folders
 - the lens: info about an item, block or mob while holding Alt
 - progression stages with locked recipes
@@ -34,7 +34,7 @@ R opens recipes, U opens uses.
 
 ## Documentation
 
-- [docs/09-data-formats.md](docs/09-data-formats.md): help pages, stages, item groups, time and energy for the planner, reports.
+- [docs/09-data-formats.md](docs/09-data-formats.md): help pages, stages, item groups, time and energy for the rate calculator, reports.
 - [docs/07-layouts.md](docs/07-layouts.md): recipe category layouts in JSON.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): version history.
 
@@ -80,7 +80,7 @@ Author: MityaYS, RepkaWorks.
 - список предметов с поиском и фильтрами
 - рецепты, использования и источники: добыча, сундуки, торговля, руды
 - дерево крафта с учётом того, что уже есть
-- планировщик производства и сравнение маршрутов
+- калькулятор темпа и сравнение маршрутов
 - цели на экране и закладки с папками
 - линза: сведения о предмете, блоке или мобе по Alt
 - стадии прогрессии с замком на рецептах
@@ -103,7 +103,7 @@ R открывает рецепты, U использования.
 
 ### Документация
 
-- [docs/09-data-formats.md](docs/09-data-formats.md): страницы справки, стадии, группы предметов, время и энергия для планировщика, отчёты.
+- [docs/09-data-formats.md](docs/09-data-formats.md): страницы справки, стадии, группы предметов, время и энергия для калькулятора темпа, отчёты.
 - [docs/07-layouts.md](docs/07-layouts.md): раскладки категорий рецептов в JSON.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): история версий.
 
