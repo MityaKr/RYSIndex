@@ -2,6 +2,12 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.21 (24.12.2026)
+
+* Дерево крафта, план и калькулятор темпа берут самородок из слитка, а не из переплавки кирки. Переработка инструментов, брони и других изделий обратно в сырьё предлагается сама, только если другого пути нет. В списке способов она осталась, выбрать её можно стрелками.
+* Если блок или тюк уже лежит в рюкзаке и его хватает на всё нужное, а другого своего способа у предмета нет, дерево разберёт его.
+* EN: The craft tree, the plan and the rate calculator take a nugget from an ingot instead of melting a pickaxe. Turning tools, armor and other finished items back into materials is picked automatically only when there is no other way. It stays in the list of methods and can be chosen with the arrows. If a block or bale in your backpack covers the whole need and the item has no other method of its own, the tree unpacks it.
+
 ## 0.3.20 (24.12.2026)
 
 * Тексты обращаются к тебе на «ты», как остальные моды семьи.

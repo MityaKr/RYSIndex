@@ -9,6 +9,8 @@ neoForge {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
     }
+    // классы игры в тестах: выбор рецепта в дереве проверяется на настоящих предметах, без запуска клиента
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 dependencies {
@@ -16,6 +18,7 @@ dependencies {
     compileOnly "works.repka.ryscore:ryscore-neoforge:${ryscore_version}"
     compileOnly 'org.jetbrains:annotations:26.0.1'
 
+    testImplementation "works.repka.ryscore:ryscore-neoforge:${ryscore_version}"
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -24,4 +27,5 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    workingDir = temporaryDir   // игра в тестах пишет logs/ в рабочую папку
 }

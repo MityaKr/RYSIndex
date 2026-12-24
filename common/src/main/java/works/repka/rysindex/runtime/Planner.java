@@ -117,7 +117,7 @@ public final class Planner {
         flatten(tree.root, nodes);
         for (Node node : nodes) {
             if (node.options == null || node.options.isEmpty()) continue;
-            int best = pick(node);
+            int best = pick(node, mode);
             if (best >= 0 && best != node.choice) {
                 node.choice = best;
                 node.children.clear();
@@ -138,12 +138,13 @@ public final class Planner {
     }
 
     /** Рецепт узла, лучший для режима: быстрее всего на единицу продукта или дешевле всего по энергии. */
-    private int pick(Node node) {
+    static int pick(Node node, Mode mode) {
         int best = -1;
         double bestScore = Double.MAX_VALUE;
         for (int i = 0; i < node.options.size(); i++) {
             Option o = node.options.get(i);
-            if (o.reversible) continue;
+            // переплавка инструмента не производство, разборка блока не путь добычи
+            if (!o.usual()) continue;
             long per = perCraft(o.recipe, node.stack);
             double score;
             if (o.recipe.ticks() <= 0) {

@@ -703,6 +703,10 @@ final class AutoTest {
             buildWords();
             return;
         }
+        if ("nugget".equals(System.getProperty("rysindex.autotest"))) {
+            buildNugget();
+            return;
+        }
         if ("vanillarail".equals(System.getProperty("rysindex.autotest"))) {
             buildVanillaRail();
             return;
@@ -833,7 +837,7 @@ final class AutoTest {
                     if (!ing.isEmpty() && !ing.options.isEmpty()) inputs.append(ing.options.get(0).id()).append(' ');
                 }
                 RYSIndex.LOG.info("[autotest]   {}. {} | {} | обратимый: {} | входы: {}", i + 1, option.category.title.getString(),
-                    option.recipe.id(), option.reversible, inputs.toString().trim());
+                    option.recipe.id(), option.reversible + (option.recycling ? ", переработка" : ""), inputs.toString().trim());
             }
         }, 2);
         // стадии, справка, торговля, руды
@@ -2515,6 +2519,54 @@ final class AutoTest {
 
     private static boolean wordsPressedGoal() {
         return works.repka.rysindex.runtime.Board.contains(new ItemRes(new ItemStack(Items.PISTON)));
+    }
+
+    /** Самородок в дереве, плане и кратчайшем пути берётся из слитка, а не из переплавки кирки (0.3.21). */
+    private static void buildNugget() {
+        ItemRes target = itemProp("rysindex.autotest.plan", "minecraft:lantern");
+        step("nugget: window", () -> stripWindow(1280, 800), 20);
+        for (String own : new String[] {"iron_ingot", "iron_pickaxe"}) {
+            step("nugget: give " + own, () -> {
+                mc().setScreen(null);
+                command("clear @s");
+                command("give @s minecraft:" + own + " " + (own.equals("iron_ingot") ? 16 : 1));
+            }, 30);
+            step("nugget: tree " + own, () -> works.repka.rysindex.ui.TreeScreen.open(target), 20);
+            shot("nugget_tree_" + own);
+            step("nugget: check " + own, () -> {
+                for (boolean shortest : new boolean[] {false, true}) {
+                    var tree = new works.repka.rysindex.runtime.CraftTree(target);
+                    if (shortest) tree.setShortest(true);
+                    nuggetCheck("рюкзак " + own + (shortest ? ", кратчайший" : ""), tree);
+                }
+            }, 2);
+        }
+        for (var mode : works.repka.rysindex.runtime.Planner.Mode.values()) {
+            var planner = new works.repka.rysindex.runtime.Planner[1];
+            step("nugget: plan " + mode, () -> {
+                planner[0] = new works.repka.rysindex.runtime.Planner(target);
+                planner[0].setMode(mode);
+            }, 2);
+            step("nugget: plan ready " + mode, () -> {
+                planner[0].advance();
+                return planner[0].ready();
+            }, () -> nuggetCheck("план " + mode, planner[0].tree), 2);
+        }
+        step("nugget: plan screen", () -> works.repka.rysindex.ui.PlannerScreen.open(target), 20);
+        shot("nugget_plan");
+        step("nugget: close", () -> mc().setScreen(null), 5);
+        step("quit", () -> mc().stop(), 0);
+    }
+
+    private static void nuggetCheck(String what, works.repka.rysindex.runtime.CraftTree tree) {
+        for (var node : tree.root.children) {
+            if (node.stack.key() != Items.IRON_NUGGET) continue;
+            var option = node.chosen();
+            String id = option == null ? "сырьё" : String.valueOf(option.recipe.id());
+            RYSIndex.LOG.info("[nugget] {} {}: {} из {} вариантов", id.equals("minecraft:iron_nugget") ? "OK" : "FAIL", what, id, node.options.size());
+            return;
+        }
+        RYSIndex.LOG.info("[nugget] FAIL {}: узла самородка нет", what);
     }
 
     /** Второй проход по семье (24.12): русские тексты, id только с F3+H, ряд фильтров, цели без лишних уведомлений, счёт. */
