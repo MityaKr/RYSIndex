@@ -1587,7 +1587,7 @@ public final class RecipeScreen extends KeyedScreen {
             hits.add(x, y, BUTTON, BUTTON, b -> {
                 if (b != 0) return;
                 boolean added = works.repka.rysindex.runtime.Board.toggle(output, 1);
-                Overlay.toast(tr(added ? "rysindex.goals.added" : "rysindex.goals.removed"));
+                Overlay.toast(tr(added ? "rysindex.goals.in" : "rysindex.goals.removed"));
             });
         }
     }
