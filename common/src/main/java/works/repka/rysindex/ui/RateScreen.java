@@ -26,6 +26,7 @@ import works.repka.rysindex.model.Stack;
 import works.repka.rysindex.runtime.Board;
 import works.repka.rysindex.runtime.CraftTree;
 import works.repka.rysindex.runtime.Lookup;
+import works.repka.rysindex.runtime.Machines;
 import works.repka.rysindex.runtime.RateCalc;
 import works.repka.rysindex.runtime.RateModel;
 import works.repka.rysindex.runtime.RatePrefs;
@@ -274,16 +275,20 @@ public final class RateScreen extends KeyedScreen {
         }
         if (calc.stages() > 0) {
             List<Kit.Segment> segs = new ArrayList<>();
-            for (int i = 1; i <= calc.stages(); i++) segs.add(Kit.Segment.of(roman(i)));
+            for (int i = 1; i <= calc.stages(); i++) segs.add(Kit.Segment.of(Machines.roman(i)));
             boolean mixed = calc.mixedStages();
+            // «мои»: у каждого шага ступень построенной машины. Есть, только если построенное в линии есть
+            int mine = calc.anyBuilt() ? segs.size() : -1;
+            if (mine >= 0) segs.add(Kit.Segment.of(tr("rysindex.rate.mine")));
             if (mixed) segs.add(Kit.Segment.of(tr("rysindex.rate.mixed")));
             float w = Kit.segmentedWidth(t, segs);
             float h = 13;
             x -= w;
-            int sel = mixed ? segs.size() - 1 : Math.min(p.stage, calc.stages()) - 1;
+            int sel = mixed ? segs.size() - 1 : mine >= 0 && !p.stageChosen ? mine : Math.min(p.stage, calc.stages()) - 1;
             Kit.segmented(g, t, hits, x, cy - h / 2f, h, segs, sel, mx, my, i -> {
-                if (i >= calc.stages()) return;
-                p.stage = i + 1;
+                if (i >= calc.stages() && i != mine) return;
+                p.stageChosen = i != mine;
+                p.stage = i == mine ? 1 : i + 1;
                 // общая ступень снимает свои ступени шагов
                 for (RatePrefs.Step s : p.steps.values()) s.stage = null;
                 RatePrefs.save();
@@ -424,8 +429,10 @@ public final class RateScreen extends KeyedScreen {
             mxp += 11;
         }
         String mname = Draw.ellipsize(RateCalc.machineName(info), 70, 11.5f, Weight.REGULAR);
-        Draw.label(g, mname, mxp, cy, 11.5f, Weight.REGULAR, t.c("text.body"));
-        mxp += Draw.labelWidth(mname, 11.5f, Weight.REGULAR) + 4;
+        String have = built(info);
+        Draw.label(g, mname, mxp, have.isEmpty() ? cy : cy - 3.5f, 11.5f, Weight.REGULAR, t.c("text.body"));
+        if (!have.isEmpty()) Draw.label(g, Draw.ellipsize(have, 70, 10.5f, Weight.REGULAR), mxp, cy + 4f, 10.5f, Weight.REGULAR, t.c("state.ok"));
+        mxp += Math.max(Draw.labelWidth(mname, 11.5f, Weight.REGULAR), Math.min(70, Draw.labelWidth(have, 10.5f, Weight.REGULAR))) + 4;
         String st = RateCalc.stageLabel(info);
         if (!st.isEmpty()) mxp += tier(g, t, st, mxp, cy) + 3;
         if (info.rate != null && info.setup != null) {
@@ -459,6 +466,12 @@ public final class RateScreen extends KeyedScreen {
             String nd = tr("rysindex.rate.no_data");
             Draw.label(g, nd, colMach() - Draw.labelWidth(nd, 10.5f, Weight.REGULAR), cy, 10.5f, Weight.REGULAR, t.c("text.dim"));
         }
+    }
+
+    /** Пометка «у тебя: II» у построенной машины со ступенями, иначе пусто. */
+    private static String built(RateCalc.Info info) {
+        String stage = RateCalc.builtLabel(info);
+        return stage.isEmpty() ? "" : Component.translatable("rysindex.rate.built", stage).getString();
     }
 
     private String sub(@Nullable RateCalc.Info info, RateModel.Step s, RateModel.Node n) {
@@ -741,6 +754,8 @@ public final class RateScreen extends KeyedScreen {
                 });
                 if (hov >= 0 && stages.get(hov).locked() != null) tip = List.of(stages.get(hov).locked().getString());
                 y += 18;
+                String have = built(info);
+                if (!have.isEmpty()) y = note(g, t, have, x, y, w, t.c("state.ok"));
                 if (lockedSel != null) {
                     y = note(g, t, lockedSel.locked().getString(), x, y, w, t.c("text.muted"));
                 }
@@ -858,7 +873,8 @@ public final class RateScreen extends KeyedScreen {
     private String setupLabel() {
         RatePrefs p = RatePrefs.get();
         List<String> parts = new ArrayList<>();
-        if (calc.stages() > 0) parts.add(Component.translatable("rysindex.rate.setup.stage", roman(Math.min(p.stage, calc.stages()))).getString());
+        if (calc.anyBuilt() && !p.stageChosen) parts.add(tr("rysindex.rate.setup.mine"));
+        else if (calc.stages() > 0) parts.add(Component.translatable("rysindex.rate.setup.stage", Machines.roman(Math.min(p.stage, calc.stages()))).getString());
         if (calc.anyBoosts()) parts.add(tr(p.boosts ? "rysindex.rate.setup.boosts" : "rysindex.rate.setup.no_boosts"));
         if (calc.anyModules()) parts.add(tr(p.modules ? "rysindex.rate.setup.modules" : "rysindex.rate.setup.no_modules"));
         parts.add(RateCalc.num(calc.perMinute()) + " " + RateCalc.unit(calc.target));
@@ -1005,17 +1021,6 @@ public final class RateScreen extends KeyedScreen {
 
     private static String unitLabel(RateCalc.Unit u) {
         return Component.translatable("rysindex.rate.per." + u.id).getString();
-    }
-
-    private static String roman(int n) {
-        return switch (n) {
-            case 1 -> "I";
-            case 2 -> "II";
-            case 3 -> "III";
-            case 4 -> "IV";
-            case 5 -> "V";
-            default -> Integer.toString(n);
-        };
     }
 
     private static String tr(String key) {

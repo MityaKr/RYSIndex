@@ -59,6 +59,8 @@ public final class RateCalc {
         /** Темп вручную или из данных сборки, главного выхода в минуту на машину; 0, если нет. */
         public double manual;
         public boolean manualFromData;
+        /** До какой ступени команда построила машину этого шага: 0 не построена или это неизвестно. */
+        public int built;
         /** У рецепта нет времени: темп можно задать вручную. */
         public boolean untimed;
 
@@ -87,7 +89,9 @@ public final class RateCalc {
     private @Nullable Baseline baseline;
     /** Наибольшее число ступеней у машин линии: 0, если ступеней ни у кого нет. */
     private int stages;
-    private boolean anyModules, anyBoosts;
+    private boolean anyModules, anyBoosts, anyBuilt;
+    /** Что построено ({@link Machines#answers}), при котором посчитан итог. */
+    private int built;
 
     public RateCalc(Stack target, double perMinute) {
         this.target = target.withAmount(1);
@@ -137,6 +141,11 @@ public final class RateCalc {
         return anyBoosts;
     }
 
+    /** Есть ли в линии построенная машина со ступенями: тогда у общей ступени есть вариант «мои». */
+    public boolean anyBuilt() {
+        return anyBuilt;
+    }
+
     public @Nullable Baseline baseline() {
         return baseline;
     }
@@ -148,7 +157,8 @@ public final class RateCalc {
             if (i.source == null || i.setup == null || i.rate == null) continue;
             String k = i.prefKey();
             RatePrefs.Step s = k == null ? null : p.stepOrNull(k);
-            if (s != null && s.stage != null && s.stage != Math.min(p.stage, Math.max(1, i.source.rateStages().size()))) return true;
+            int count = Math.max(1, i.source.rateStages().size());
+            if (s != null && s.stage != null && s.stage != stage(count, i.built, Machines.firstStage(i.source), null, p)) return true;
         }
         return false;
     }
@@ -216,7 +226,11 @@ public final class RateCalc {
 
     /** Порция расчёта: не больше нескольких миллисекунд, вызывается каждый кадр. */
     public void advance() {
-        if (ready) return;
+        if (ready) {
+            // машину построили, пока окно открыто
+            if (built != Machines.answers()) solve();
+            return;
+        }
         if (!tree.ready()) {
             tree.recompute();
             if (!tree.ready()) return;
@@ -227,10 +241,11 @@ public final class RateCalc {
 
     private void solve() {
         info.clear();
+        built = Machines.answers();
         Map<Ing, Stack> picks = new IdentityHashMap<>();
         collect(tree.root, picks);
         stages = 0;
-        anyModules = anyBoosts = false;
+        anyModules = anyBoosts = anyBuilt = false;
         RatePrefs prefs = RatePrefs.get();
         Map<Object, RateModel.Proc> procs = new LinkedHashMap<>();
         for (Info i : new ArrayList<>(info.values())) {
@@ -328,7 +343,9 @@ public final class RateCalc {
         if (!source.rateBoosts().isEmpty()) anyBoosts = true;
         String k = i.prefKey();
         RatePrefs.Step pref = k == null ? null : prefs.stepOrNull(k);
-        int stage = Math.max(1, Math.min(maxStage, pref != null && pref.stage != null ? pref.stage : prefs.stage));
+        i.built = i.option == null ? 0 : Math.max(0, Machines.built(i.option.category));
+        if (i.built > 0 && !st.isEmpty()) anyBuilt = true;
+        int stage = stage(maxStage, i.built, Machines.firstStage(source), pref == null ? null : pref.stage, prefs);
         RateSource.Setup best = source.rateBest(stage);
         RateSource.Setup.Builder b = RateSource.Setup.builder().stage(stage);
         if (pref != null && pref.modules != null) {
@@ -371,6 +388,15 @@ public final class RateCalc {
         return p.out(i.key) > 0 ? p : null;
     }
 
+    /**
+     * Ступень шага: своя у шага, потом общая, если её выбрал игрок, потом ступень построенной машины (не ниже той, с которой
+     * открыт процесс), иначе общая по умолчанию.
+     */
+    static int stage(int count, int built, int first, @Nullable Integer own, RatePrefs prefs) {
+        int stage = own != null ? own : prefs.stageChosen || built <= 0 ? prefs.stage : Math.max(built, first);
+        return Math.max(1, Math.min(count, stage));
+    }
+
     private static @Nullable Stack stack(RateSource.Flow f) {
         if (f.item() != null) return ItemRes.of(f.item());
         if (f.fluid() != null) return new FluidRes(f.fluid(), 1000);
@@ -400,9 +426,18 @@ public final class RateCalc {
 
     /** Ступень шага римской цифрой или пустая строка. */
     public static String stageLabel(Info i) {
-        if (i.source == null || i.setup == null || i.source.rateStages().isEmpty()) return "";
-        for (RateSource.Stage s : i.source.rateStages()) if (s.number() == i.setup.stage()) return s.name().getString();
-        return Integer.toString(i.setup.stage());
+        return i.setup == null ? "" : stageLabel(i, i.setup.stage());
+    }
+
+    /** Ступень, до которой построена машина шага, или пустая строка: не построена либо ступеней нет. */
+    public static String builtLabel(Info i) {
+        return i.built <= 0 ? "" : stageLabel(i, i.built);
+    }
+
+    private static String stageLabel(Info i, int stage) {
+        if (i.source == null || i.source.rateStages().isEmpty()) return "";
+        for (RateSource.Stage s : i.source.rateStages()) if (s.number() == stage) return s.name().getString();
+        return Integer.toString(stage);
     }
 
     /** Единица ресурса в минуту: «/мин» или «мБ/мин». */

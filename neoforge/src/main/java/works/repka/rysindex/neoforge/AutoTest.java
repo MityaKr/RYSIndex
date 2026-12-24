@@ -72,6 +72,7 @@ final class AutoTest {
             net.minecraft.SharedConstants.IS_RUNNING_IN_IDE = false;
             System.setProperty("neoforge.enableGameTest", "false");
         }
+        if (ModList.get().isLoaded("jei")) AutoTestBuilds.register();
         build();
         bus.addListener((ClientTickEvent.Post e) -> tick());
         // все кадры, с окном и без: худший кадр и FPS для сценария leak
@@ -701,6 +702,10 @@ final class AutoTest {
         }
         if ("words".equals(System.getProperty("rysindex.autotest"))) {
             buildWords();
+            return;
+        }
+        if ("builds".equals(System.getProperty("rysindex.autotest"))) {
+            buildBuilds();
             return;
         }
         if ("nugget".equals(System.getProperty("rysindex.autotest"))) {
@@ -2567,6 +2572,213 @@ final class AutoTest {
             return;
         }
         RYSIndex.LOG.info("[nugget] FAIL {}: узла самородка нет", what);
+    }
+
+    // --- построенные машины (0.3.22), поставщик AutoTestBuilds ---
+
+    private static void buildBuilds() {
+        ItemRes bell = new ItemRes(new ItemStack(Items.BELL));
+        var prefs = works.repka.rysindex.runtime.RatePrefs.get();
+        step("builds: russian", () -> {
+            stripWindow(1280, 800);
+            mc().getLanguageManager().setSelected("ru_ru");
+            mc().reloadResourcePacks();
+        }, 40);
+        step("builds: setup", () -> mc().getOverlay() == null && Indexer.state() == Indexer.State.READY
+            && mc().getLanguageManager().getSelected().equals("ru_ru"), () -> {
+                parkMouse();
+                mc().setScreen(null);
+                command("clear @s");
+                prefs.stage = 1;
+                prefs.stageChosen = false;
+                prefs.steps.remove("eod:iron_ingot");
+                prefs.steps.remove("eod:gold_ingot");
+            }, 40);
+        // поставщика нет: категории машин обычные станции, катализатора в запасах нет
+        step("builds: none", () -> {
+            var tree = new works.repka.rysindex.runtime.CraftTree(bell);
+            var gold = buildsNode(tree.root, Items.GOLD_INGOT);
+            wordsCheck("без поставщика", buildsState(AutoTestBuilds.MILL) == works.repka.rysindex.runtime.Stations.State.MISSING && tree.root.toBuild == null
+                && tree.root.stationMissing && gold.toBuild == null, "мельница " + buildsState(AutoTestBuilds.MILL) + ", золото " + buildsRecipe(gold));
+            var planks = buildsNode(tree.root, Items.OAK_PLANKS);
+            wordsCheck("доски из бревна", buildsRecipe(planks).equals("minecraft:oak_planks"), buildsRecipe(planks));
+            var stick = new works.repka.rysindex.runtime.CraftTree(new ItemRes(new ItemStack(Items.IRON_PICKAXE)));
+            var sticks = buildsNode(stick.root, Items.STICK);
+            wordsCheck("палки из досок", buildsRecipe(sticks).equals("minecraft:stick") && buildsRecipe(sticks.children.get(0)).endsWith("_planks"), buildsRecipe(sticks));
+            var block = new works.repka.rysindex.runtime.CraftTree(new ItemRes(new ItemStack(Items.IRON_BLOCK)));
+            wordsCheck("блок и слиток по кругу не ходят", block.root.chosen() == null, buildsRecipe(block.root));
+            var ingot = buildsRecipe(buildsNode(stick.root, Items.IRON_INGOT));
+            wordsCheck("слиток не из блока", !ingot.contains("from_iron_block") && !ingot.contains("nuggets"), ingot);
+        }, 2);
+        // мельница построена до ступени I, золото открыто с III, пресса нет совсем
+        step("builds: stage I", () -> {
+            AutoTestBuilds.FAKE.present(true);
+            AutoTestBuilds.FAKE.build(AutoTestBuilds.MILL, 1);
+            works.repka.rysindex.ui.TreeScreen.open(bell);
+        }, 30);
+        step("builds: tree check", () -> {
+            var tree = buildsTree();
+            var gold = buildsNode(tree.root, Items.GOLD_INGOT);
+            var iron = buildsNode(tree.root, Items.IRON_INGOT);
+            wordsCheck("пресс сначала построить", tree.root.toBuild != null && tree.root.toBuild.stage() == 1 && !tree.root.stationMissing, String.valueOf(tree.root.toBuild));
+            wordsCheck("железо из своей мельницы", buildsRecipe(iron).equals("eod:iron_ingot") && iron.toBuild == null, buildsRecipe(iron));
+            wordsCheck("золото со ступени III", buildsRecipe(gold).equals("eod:gold_ingot") && gold.toBuild != null && gold.toBuild.stage() == 3, String.valueOf(gold.toBuild));
+        }, 2);
+        shot("builds_tree");
+        // щелчок по ссылке у золота открывает карточку постройки на ступени III
+        step("builds: hover link", () -> buildsPoint(Items.GOLD_INGOT, false), 4);
+        shot("builds_tree_tip");
+        step("builds: click link", () -> buildsPoint(Items.GOLD_INGOT, true), 40);
+        step("builds: card", () -> {
+            boolean ok = mc().screen instanceof RecipeScreen rs && !rs.placed().isEmpty()
+                && "rysmachines:structure/ore_mill/3".equals(String.valueOf(rs.placed().get(0).recipe().id()));
+            wordsCheck("карточка постройки на ступени III", ok, mc().screen instanceof RecipeScreen rs && !rs.placed().isEmpty() ? String.valueOf(rs.placed().get(0).recipe().id()) : String.valueOf(mc().screen));
+            parkMouse();
+        }, 4);
+        shot("builds_card");
+        step("builds: back", () -> mc().screen.onClose(), 10);
+        // достроили при открытом дереве: ссылка пропала сама
+        step("builds: stage III", () -> AutoTestBuilds.FAKE.build(AutoTestBuilds.MILL, 3), 30);
+        step("builds: live", () -> {
+            var gold = buildsNode(buildsTree().root, Items.GOLD_INGOT);
+            wordsCheck("построили, ссылка пропала", buildsRecipe(gold).equals("eod:gold_ingot") && gold.toBuild == null, buildsRecipe(gold));
+        }, 2);
+        shot("builds_tree_built");
+        // рейка: построенная мельница без приглушения и с той же подсказкой
+        step("builds: rail", () -> {
+            mc().setScreen(null);
+            RecipeScreen.open(new ItemRes(new ItemStack(Items.IRON_INGOT)), Lookup.Mode.RECIPES);
+        }, 30);
+        step("builds: rail hover", () -> buildsRail(), 6);
+        shot("builds_rail");
+        // темп: ступень построенной машины, своя ступень шага главнее, «мои» возвращает
+        step("builds: rate", () -> {
+            parkMouse();
+            mc().setScreen(null);
+            AutoTestBuilds.FAKE.build(AutoTestBuilds.MILL, 2);
+            works.repka.rysindex.ui.RateScreen.open(bell, 6);
+        }, 5);
+        step("builds: rate ready", AutoTest::rateReady, () -> {
+            var c = rateScreen().calc();
+            buildsRate("железо на построенной ступени", c, Items.IRON_INGOT, 2);
+            buildsRate("золото на первой открытой ступени", c, Items.GOLD_INGOT, 3);
+            rateScreen().selectForTest(Items.IRON_INGOT);
+        }, 5);
+        shot("builds_rate");
+        step("builds: rate own", () -> {
+            prefs.step("eod:iron_ingot").stage = 1;
+            works.repka.rysindex.runtime.RatePrefs.save();
+            rateScreen().calc().resolve();
+            buildsRate("свой выбор главнее", rateScreen().calc(), Items.IRON_INGOT, 1);
+            wordsCheck("общая ступень «разные»", rateScreen().calc().mixedStages(), "");
+        }, 4);
+        shot("builds_rate_own");
+        step("builds: rate machines", () -> rateScreen().showTab(1), 4);
+        shot("builds_rate_machines");
+        step("builds: rate live", () -> {
+            prefs.step("eod:iron_ingot").stage = null;
+            works.repka.rysindex.runtime.RatePrefs.save();
+            AutoTestBuilds.FAKE.build(AutoTestBuilds.MILL, 3);
+        }, 6);
+        step("builds: rate live check", () -> buildsRate("достроили при открытом окне", rateScreen().calc(), Items.IRON_INGOT, 3), 2);
+        step("builds: gone", () -> {
+            AutoTestBuilds.FAKE.present(false);
+            mc().setScreen(null);
+        }, 10);
+        step("builds: gone check", () -> wordsCheck("поставщик ушёл", buildsState(AutoTestBuilds.MILL) == works.repka.rysindex.runtime.Stations.State.MISSING,
+            String.valueOf(buildsState(AutoTestBuilds.MILL))), 2);
+        step("quit", () -> mc().stop(), 0);
+    }
+
+    private static void buildsRate(String what, works.repka.rysindex.runtime.RateCalc c, net.minecraft.world.item.Item item, int stage) {
+        var i = c.info(item);
+        int got = i == null || i.setup == null ? 0 : i.setup.stage();
+        wordsCheck(what, got == stage, "ступень " + got + ", построено " + (i == null ? 0 : i.built));
+    }
+
+    private static works.repka.rysindex.model.Category buildsCategory(net.minecraft.resources.ResourceLocation build) {
+        for (var c : Indexer.snapshot().categories) if (c.id.getPath().equals("machine/" + build.getNamespace() + "/" + build.getPath())) return c;
+        for (Lookup.Group g : Lookup.find(new ItemRes(new ItemStack(Items.IRON_INGOT)), Lookup.Mode.RECIPES)) {
+            if (g.category().id.getPath().equals("machine/" + build.getNamespace() + "/" + build.getPath())) return g.category();
+        }
+        return null;
+    }
+
+    private static works.repka.rysindex.runtime.Stations.State buildsState(net.minecraft.resources.ResourceLocation build) {
+        return works.repka.rysindex.runtime.Stations.state(buildsCategory(build));
+    }
+
+    private static works.repka.rysindex.runtime.CraftTree.Node buildsNode(works.repka.rysindex.runtime.CraftTree.Node node, net.minecraft.world.item.Item item) {
+        for (var c : node.children) if (c.stack.key() == item) return c;
+        throw new IllegalStateException("нет узла " + item);
+    }
+
+    private static String buildsRecipe(works.repka.rysindex.runtime.CraftTree.Node node) {
+        return node.chosen() == null ? "сырьё" : String.valueOf(node.chosen().recipe.id());
+    }
+
+    private static Object buildsField(String name) {
+        try {
+            java.lang.reflect.Field f = mc().screen.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(mc().screen);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static works.repka.rysindex.runtime.CraftTree buildsTree() {
+        return (works.repka.rysindex.runtime.CraftTree) buildsField("tree");
+    }
+
+    /** Навести мышь на «сначала построить» в строке предмета или щёлкнуть по ней. */
+    private static void buildsPoint(net.minecraft.world.item.Item item, boolean click) {
+        try {
+            for (Object row : (List<?>) buildsField("rows")) {
+                var nodeOf = row.getClass().getDeclaredMethod("node");
+                var yOf = row.getClass().getDeclaredMethod("y");
+                nodeOf.setAccessible(true);
+                yOf.setAccessible(true);
+                var node = (works.repka.rysindex.runtime.CraftTree.Node) nodeOf.invoke(row);
+                if (node.stack.key() != item) continue;
+                float count = works.repka.ryscore.ui.Draw.labelWidth((node.choice + 1) + "/" + node.options.size(), 13, works.repka.ryscore.ui.Type.Weight.REGULAR);
+                double x = (int) buildsField("px") + (int) buildsField("pw") - works.repka.ryscore.ui.Kit.PAD - count - 20 - 6 - 17 - 12;
+                double gx = works.repka.ryscore.ui.UiScale.toGui(x), gy = works.repka.ryscore.ui.UiScale.toGui((int) yOf.invoke(row) + 10);
+                if (click) mc().screen.mouseClicked(gx, gy, 0);
+                else moveMouse(gx, gy);
+                return;
+            }
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+        }
+    }
+
+    /** Навести мышь на построенную машину на рейке категорий. */
+    @SuppressWarnings("unchecked")
+    private static void buildsRail() {
+        try {
+            Object nav = buildsField("nav");
+            var groupsField = nav.getClass().getDeclaredField("groups");
+            groupsField.setAccessible(true);
+            List<Lookup.Group> groups = (List<Lookup.Group>) groupsField.get(nav);
+            int[] b = ((RecipeScreen) mc().screen).cardBounds();
+            int slot = railConst("RAIL_SLOT"), gap = railConst("RAIL_GAP"), pad = railConst("RAIL_PAD"), width = railConst("RAIL_W");
+            for (int i = 0; i < groups.size(); i++) {
+                if (!groups.get(i).category().id.getPath().startsWith("machine/")) continue;
+                moveMouse(works.repka.ryscore.ui.UiScale.toGui(b[0] + width / 2.0), works.repka.ryscore.ui.UiScale.toGui(b[1] + pad + i * (slot + gap) + slot / 2.0));
+                wordsCheck("на рейке «есть»", works.repka.rysindex.runtime.Stations.state(groups.get(i).category()) == works.repka.rysindex.runtime.Stations.State.OWNED, "место " + i);
+                return;
+            }
+            wordsCheck("на рейке «есть»", false, "мельницы на рейке нет");
+        } catch (ReflectiveOperationException e) {
+            RYSIndex.LOG.error("[words]", e);
+        }
+    }
+
+    private static int railConst(String name) throws ReflectiveOperationException {
+        var f = RecipeScreen.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.getInt(null);
     }
 
     /** Второй проход по семье (24.12): русские тексты, id только с F3+H, ряд фильтров, цели без лишних уведомлений, счёт. */

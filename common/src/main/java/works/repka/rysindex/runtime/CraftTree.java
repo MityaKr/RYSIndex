@@ -85,6 +85,9 @@ public final class CraftTree {
         public Stack routeFrom;
         /** Станции выбранного рецепта у игрока нет ({@link Stations.State#MISSING}). */
         public boolean stationMissing;
+        /** Выбран процесс машины, которую ещё не построили или построили до ступени ниже нужной: что построить. */
+        @org.jetbrains.annotations.Nullable
+        public Machines.Need toBuild;
         /** Выбрана разборка того, что лежит у игрока: при каждом пересчёте проверяется, хватает ли ещё запаса. */
         private boolean fromHand;
 
@@ -311,6 +314,18 @@ public final class CraftTree {
 
         Stations.State station(Category category) {
             return Stations.state(category);
+        }
+
+        /** Что построить ради рецепта или null, см. {@link Stations#need}. */
+        @org.jetbrains.annotations.Nullable
+        Machines.Need need(Category category, RecipeView recipe) {
+            return Stations.need(category, recipe);
+        }
+
+        /** Станция для рецепта: машина ступенью ниже нужной ещё не «есть». */
+        final Stations.State station(Category category, RecipeView recipe) {
+            Stations.State state = station(category);
+            return state == Stations.State.OWNED && need(category, recipe) != null ? Stations.State.UNKNOWN : state;
         }
 
         @org.jetbrains.annotations.Nullable
@@ -612,6 +627,7 @@ public final class CraftTree {
         node.ordered = false;
         node.routeFrom = null;
         node.stationMissing = false;
+        node.toBuild = null;
         if (takeFromInventory) {
             long have = pool.getOrDefault(key, 0L);
             long use = Math.min(have, node.needed);
@@ -701,6 +717,8 @@ public final class CraftTree {
         if (world.station(option.category) == Stations.State.MISSING) {
             node.stationMissing = true;
             missingStations.add(option.category);
+        } else {
+            node.toBuild = world.need(option.category, option.recipe);
         }
 
         // одинаковые ингредиенты рецепта объединяются в один дочерний узел
@@ -955,6 +973,22 @@ public final class CraftTree {
         return onlyEquipment;
     }
 
+    private static final Set<String> MINERAL_TAGS = Set.of("c:ingots", "c:nuggets", "c:gems", "c:raw_materials", "c:dusts",
+        "c:tiny_dusts", "c:small_dusts");
+
+    private static boolean isMineral(Stack stack) {
+        for (String tag : stack.tags()) if (MINERAL_TAGS.contains(tag)) return true;
+        return false;
+    }
+
+    /** Вход это хранилище материала: блок слитков, тюк, мешок. По одному рецепту его не отличить от бревна, решает общий тег. */
+    private static boolean isStorage(List<Ing> inputs) {
+        for (Ing ing : inputs) {
+            for (Stack o : ing.options) for (String tag : o.tags()) if (tag.startsWith("c:storage_blocks")) return true;
+        }
+        return false;
+    }
+
     /** Сколько разных видов ресурсов на входе рецепта: девять слитков в сетке это один вид. */
     private static int distinctKinds(List<Ing> inputs) {
         Set<Object> kinds = new HashSet<>();
@@ -988,6 +1022,7 @@ public final class CraftTree {
         // кладётся, только если снимок и источник остались теми, по которым он собран
         Snapshot snapAt = Indexer.snapshot();
         Foreign.Source srcAt = Foreign.get();
+        boolean mineral = isMineral(stack);
         try {
             // что делается из этого предмета
             for (Snapshot.Entry e : game ? snapAt.consuming(stack) : world.consuming(stack)) {
@@ -1011,9 +1046,11 @@ public final class CraftTree {
                     for (Ing ing : inputs) if (!ing.isEmpty()) kinds++;
                     if (kinds == 0) continue;
                     boolean singleKind = distinctKinds(inputs) == 1;
-                    // «разборка» (один вид входа даёт четыре и больше штук, как блок в слитки) не путь добычи
+                    // «разборка» (хранилище даёт четыре и больше штук, как блок в слитки) не путь добычи. Бревно в доски и
+                    // доски в палки сюда не входят: это обычное изготовление. Металл и самоцветы горстью из одного предмета
+                    // это разборка всегда, даже если мод не отметил свой блок общим тегом
                     boolean unpacking = false;
-                    if (kinds == 1 && r.ticks() == 0) {
+                    if (kinds == 1 && r.ticks() == 0 && (mineral || isStorage(inputs))) {
                         for (Stack o : r.outputs()) {
                             if (o.key().equals(key) && o.amount >= 4) unpacking = true;
                         }
@@ -1087,7 +1124,8 @@ public final class CraftTree {
      * <ol>
      *   <li>рецепт, для которого у игрока есть все ингредиенты (переработка изделий не в счёт);</li>
      *   <li>по станциям ({@link Stations}): сначала способы на станции, которая у игрока есть, потом на неизвестной
-     *       (мультиблоки, категории без катализатора), способ на станции, которой нет, идёт последним;</li>
+     *       (мультиблоки, категории без катализатора), способ на станции, которой нет, идёт последним. Построенная
+     *       машина это станция, которая есть, если её ступени хватает рецепту ({@link Machines});</li>
      *   <li>среди способов одного уровня «родной» рецепт: из того же мода, что и сам предмет (для ванильного
      *       предмета это ванильный рецепт). Мелкая доля из целого (самородок из слитка) всегда родной;</li>
      *   <li>разборка обратимой пары (блок в слитки), если целое лежит у игрока и его хватает на всё нужное;</li>
@@ -1116,7 +1154,7 @@ public final class CraftTree {
             Option o = node.options.get(i);
             if (o.reversible && (!o.split || o.recycling)) continue;
             boolean isOwn = o.share || (o.recipe.id() != null && o.recipe.id().getNamespace().equals(namespace));
-            int tier = switch (world.station(o.category)) {
+            int tier = switch (world.station(o.category, o.recipe)) {
                 case OWNED -> 0;
                 case UNKNOWN -> 1;
                 case MISSING -> 2;

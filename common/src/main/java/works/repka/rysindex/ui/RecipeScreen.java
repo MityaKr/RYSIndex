@@ -307,6 +307,30 @@ public final class RecipeScreen extends KeyedScreen {
         return openGroups(List.of(g));
     }
 
+    /**
+     * Карточка постройки машины на этой ступени: рецепты её главного блока на странице с 3D-видом. Ступень узнаётся по id
+     * рисунка, который отдаёт мод построек; если у него другой id, открывается первая постройка карточки.
+     */
+    public static boolean openBuild(net.minecraft.resources.ResourceLocation build, int stage) {
+        net.minecraft.world.item.ItemStack icon = works.repka.ryscore.builds.ClientBuilds.icon(build);
+        if (icon.isEmpty() || !open(works.repka.rysindex.model.ItemRes.of(icon), Lookup.Mode.RECIPES)) return false;
+        if (!(Minecraft.getInstance().screen instanceof RecipeScreen rs)) return false;
+        works.repka.ryscore.scene.StructurePreview preview = works.repka.ryscore.builds.ClientBuilds.preview(build, stage);
+        works.repka.rysindex.runtime.RecipeRef first = null;
+        for (List<Group> groups : rs.nav.sections.values()) {
+            for (Group g : groups) {
+                for (RecipeView r : g.recipes()) {
+                    if (!(r instanceof works.repka.rysindex.jei.StructureRecipeView)) continue;
+                    works.repka.rysindex.runtime.RecipeRef ref = works.repka.rysindex.runtime.RecipeRef.of(g.category(), r);
+                    if (ref == null) continue;
+                    if (preview != null && preview.previewId().equals(r.id())) return rs.reveal(ref);
+                    if (first == null) first = ref;
+                }
+            }
+        }
+        return first == null || rs.reveal(first);
+    }
+
     /** Перейти к разделу, категории и странице с рецептом. @return false, если в карточке его нет */
     private boolean reveal(works.repka.rysindex.runtime.RecipeRef ref) {
         for (Section s : Section.values()) {

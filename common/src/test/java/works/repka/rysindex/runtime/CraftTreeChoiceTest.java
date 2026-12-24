@@ -1,6 +1,8 @@
 package works.repka.rysindex.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,9 +25,12 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import works.repka.ryscore.builds.BuildsForTest;
+import works.repka.ryscore.rate.RateSource;
 import works.repka.ryscore.theme.Theme;
 import works.repka.rysindex.model.Category;
 import works.repka.rysindex.model.Ing;
@@ -37,9 +42,16 @@ import works.repka.rysindex.runtime.CraftTree.Node;
 /** Какой рецепт дерево и план берут сами: самородки, блоки, переплавка инструментов. */
 class CraftTreeChoiceTest {
     private static final Category CRAFTING = category("minecraft:crafting"), SMELTING = category("minecraft:smelting"),
-        WASHING = category("create:splashing");
+        WASHING = category("create:splashing"), MILL = category("rysmachines:machine/eod/ore_mill");
 
     private final Fake world = new Fake();
+
+    /** Каждый тест начинает без поставщика построек, как в сборке, где машины на другом моде. */
+    @BeforeEach
+    @AfterEach
+    void noBuilds() {
+        BuildsForTest.reset();
+    }
 
     @BeforeAll
     static void game() {
@@ -219,13 +231,150 @@ class CraftTreeChoiceTest {
     @Test
     void usualTreesAreTheSame() {
         smeltRaw();
-        craft("minecraft:oak_planks", Items.OAK_PLANKS, 4, Items.OAK_LOG);
+        planks();
         Node root = tree(Items.IRON_PICKAXE).root;
         assertRecipe("minecraft:iron_pickaxe", root);
         assertRecipe("minecraft:iron_ingot_from_smelting_raw_iron", child(root, Items.IRON_INGOT));
         Node stick = child(root, Items.STICK);
         assertRecipe("minecraft:stick", stick);
-        assertNull(child(stick, Items.OAK_PLANKS).chosen());
+        assertRecipe("minecraft:oak_planks", child(stick, Items.OAK_PLANKS));
+    }
+
+    /** Бревно в доски и доски в палки это изготовление, а не разборка: дерево доходит до бревна само. */
+    @Test
+    void planksComeFromLogs() {
+        planks();
+        assertRecipe("minecraft:oak_planks", tree(Items.OAK_PLANKS).root);
+        craft("minecraft:chest", Items.CHEST, 1, repeat(Items.OAK_PLANKS, 8));
+        for (int logs : new int[] {0, 1, 64}) {
+            world.have.put(Items.OAK_LOG, logs);
+            for (boolean shortest : new boolean[] {false, true}) {
+                CraftTree tree = tree(Items.CHEST);
+                if (shortest) tree.setShortest(true);
+                Node planks = child(tree.root, Items.OAK_PLANKS);
+                assertRecipe("minecraft:oak_planks", planks);
+                assertEquals(2, planks.crafts);
+                assertNull(child(planks, Items.OAK_LOG).chosen());
+            }
+        }
+    }
+
+    /** Блок в слитки остаётся разборкой и без обратного рецепта: по тегу хранилища или по самому слитку. */
+    @Test
+    void storageBlockIsStillNotTheWay() {
+        craft("minecraft:gold_ingot_from_gold_block", Items.GOLD_INGOT, 9, Items.GOLD_BLOCK);
+        assertNull(tree(Items.GOLD_INGOT).root.chosen());
+        assertTrue(tree(Items.GOLD_INGOT).root.options.get(0).reversible);
+        craft("minecraft:wheat", Items.WHEAT, 9, Items.HAY_BLOCK);
+        assertNull(tree(Items.WHEAT).root.chosen());
+    }
+
+    private void planks() {
+        craft("minecraft:oak_planks", Items.OAK_PLANKS, 4, Items.OAK_LOG);
+    }
+
+    // ---- машины из блоков ----
+
+    /** Слиток: промывка своего мода на неизвестной станции и процесс машины, открытый с этой ступени. */
+    private void ingotWays(int stage) {
+        world.recipes.clear();
+        world.states.put(WASHING, Stations.State.UNKNOWN);
+        world.add(new Recipe("minecraft:iron_ingot_from_washing", WASHING, 100, Items.IRON_INGOT, 1, List.of(any(Items.GRAVEL))));
+        world.add(new Recipe("eod:iron_ingot", MILL, 100, Items.IRON_INGOT, 1, List.of(any(Items.RAW_IRON)), stage));
+    }
+
+    @Test
+    void builtMachineIsAStationYouHave() {
+        ingotWays(1);
+        BuildsForTest.Fake builds = BuildsForTest.with("eod:ore_mill", 3);
+        assertRecipe("minecraft:iron_ingot_from_washing", tree(Items.IRON_INGOT).root);
+        assertEquals(Stations.State.UNKNOWN, Machines.state(MILL));
+        int before = Machines.answers();
+        builds.build("eod:ore_mill", 1);
+        assertNotEquals(before, Machines.answers());
+        assertEquals(Stations.State.OWNED, Machines.state(MILL));
+        Node ingot = tree(Items.IRON_INGOT).root;
+        assertRecipe("eod:iron_ingot", ingot);
+        assertNull(ingot.toBuild);
+        assertFalse(ingot.stationMissing);
+    }
+
+    @Test
+    void unbuiltMachineIsAWayThatAsksToBuildFirst() {
+        ingotWays(2);
+        world.recipes.remove(0);
+        BuildsForTest.with("eod:ore_mill", 3);
+        Node ingot = tree(Items.IRON_INGOT).root;
+        assertRecipe("eod:iron_ingot", ingot);
+        assertFalse(ingot.stationMissing);
+        assertEquals(new Machines.Need(ResourceLocation.parse("eod:ore_mill"), 2), ingot.toBuild);
+    }
+
+    @Test
+    void processOfAHigherStageIsNotYoursYet() {
+        ingotWays(2);
+        BuildsForTest.Fake builds = BuildsForTest.with("eod:ore_mill", 3);
+        builds.build("eod:ore_mill", 1);
+        assertEquals(Stations.State.OWNED, Machines.state(MILL));
+        CraftTree tree = tree(Items.IRON_INGOT);
+        assertRecipe("minecraft:iron_ingot_from_washing", tree.root);
+        tree.choose(tree.root, world.recipe("eod:iron_ingot"));
+        assertEquals(2, tree.root.toBuild.stage());
+        builds.build("eod:ore_mill", 2);
+        assertRecipe("eod:iron_ingot", tree(Items.IRON_INGOT).root);
+        assertNull(tree(Items.IRON_INGOT).root.toBuild);
+    }
+
+    /** Без поставщика построек категории машин те же, что до 0.3.22: состояние решают обычные правила станций. */
+    @Test
+    void withoutBuildsNothingChanges() {
+        Category mmr = category("modular_machinery_reborn:kinetic_foundry");
+        for (Category c : List.of(MILL, mmr, CRAFTING, SMELTING)) {
+            assertNull(Machines.build(c));
+            assertNull(Machines.state(c));
+            assertEquals(-1, Machines.built(c));
+        }
+        assertEquals(0, Machines.answers());
+        for (Stations.State state : Stations.State.values()) {
+            for (int stage : new int[] {1, 2}) {
+                ingotWays(stage);
+                world.states.put(MILL, state);
+                Node ingot = tree(Items.IRON_INGOT).root;
+                assertRecipe(state == Stations.State.OWNED ? "eod:iron_ingot" : "minecraft:iron_ingot_from_washing", ingot);
+                world.recipes.remove(0);
+                ingot = tree(Items.IRON_INGOT).root;
+                assertRecipe("eod:iron_ingot", ingot);
+                assertNull(ingot.toBuild);
+                assertEquals(state == Stations.State.MISSING, ingot.stationMissing);
+            }
+        }
+    }
+
+    /** Поставщик есть, но этой машины не знает: тоже обычные правила. */
+    @Test
+    void unknownBuildIsAnOrdinaryStation() {
+        BuildsForTest.with("eod:other", 1).build("eod:other", 1);
+        assertNull(Machines.state(MILL));
+        assertNull(Machines.state(category("rysmachines:structure")));
+        assertNull(Machines.idOf(ResourceLocation.parse("rysmachines:machine/eod")));
+        assertEquals(ResourceLocation.parse("eod:deep/mill"), Machines.idOf(ResourceLocation.parse("rysmachines:machine/eod/deep/mill")));
+    }
+
+    @Test
+    void rateOpensAtTheBuiltStage() {
+        RatePrefs prefs = new RatePrefs();
+        assertEquals(1, RateCalc.stage(3, 0, 1, null, prefs));
+        assertEquals(2, RateCalc.stage(3, 2, 1, null, prefs));
+        // процесс открыт выше построенного: показывается ступень, на которой он пойдёт
+        assertEquals(3, RateCalc.stage(3, 1, 3, null, prefs));
+        // своя ступень шага главнее всего
+        assertEquals(1, RateCalc.stage(3, 2, 1, 1, prefs));
+        prefs.stage = 1;
+        prefs.stageChosen = true;
+        assertEquals(1, RateCalc.stage(3, 2, 1, null, prefs));
+        prefs.stage = 3;
+        assertEquals(3, RateCalc.stage(3, 2, 1, null, prefs));
+        assertEquals(2, RateCalc.stage(2, 0, 1, null, prefs));
     }
 
     // ---- мир теста ----
@@ -307,7 +456,7 @@ class CraftTreeChoiceTest {
         @Override
         List<Lookup.Group> producing(Stack stack) {
             Map<Category, List<RecipeView>> groups = new LinkedHashMap<>();
-            for (Category c : List.of(CRAFTING, SMELTING, WASHING)) groups.put(c, new ArrayList<>());
+            for (Category c : List.of(CRAFTING, SMELTING, WASHING, MILL)) groups.put(c, new ArrayList<>());
             for (Recipe r : recipes) if (r.out.key().equals(stack.key())) groups.get(r.category).add(r);
             return groups.entrySet().stream().map(e -> new Lookup.Group(e.getKey(), e.getValue())).toList();
         }
@@ -324,7 +473,13 @@ class CraftTreeChoiceTest {
 
         @Override
         Stations.State station(Category category) {
-            return states.get(category);
+            Stations.State built = Machines.state(category);
+            return built != null ? built : states.get(category);
+        }
+
+        @Override
+        Machines.Need need(Category category, RecipeView recipe) {
+            return Machines.need(category, recipe);
         }
 
         @Override
@@ -339,13 +494,25 @@ class CraftTreeChoiceTest {
         final int ticks;
         final Stack out;
         final List<Ing> in;
+        /** Ступень машины, с которой процесс открыт; 0: темпа машина не отдаёт. */
+        final int stage;
 
         Recipe(String id, Category category, int ticks, Item out, int count, List<Ing> in) {
+            this(id, category, ticks, out, count, in, 0);
+        }
+
+        Recipe(String id, Category category, int ticks, Item out, int count, List<Ing> in, int stage) {
+            this.stage = stage;
             this.id = ResourceLocation.parse(id);
             this.category = category;
             this.ticks = ticks;
             this.out = new ItemRes(new ItemStack(out, count));
             this.in = in;
+        }
+
+        @Override
+        public RateSource rateSource() {
+            return stage == 0 ? null : BuildsForTest.rate(id, stage, 3);
         }
 
         @Override

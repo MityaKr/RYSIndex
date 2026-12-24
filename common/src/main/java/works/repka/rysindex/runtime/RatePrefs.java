@@ -35,6 +35,8 @@ public final class RatePrefs {
     }
 
     public int stage = 1;
+    /** Общую ступень выбрал игрок. Иначе шаг с построенной машиной считается на её ступени. */
+    public boolean stageChosen;
     public boolean boosts;
     public boolean modules;
     public String unit = "minute";
@@ -55,6 +57,8 @@ public final class RatePrefs {
                 }
             }
             if (instance == null) instance = new RatePrefs();
+            // файл до 0.3.22 признака не знал: ступень выше первой мог поставить только игрок
+            if (instance.stage > 1) instance.stageChosen = true;
             if (instance.last == null) instance.last = new LinkedHashMap<>();
             if (instance.steps == null) instance.steps = new LinkedHashMap<>();
             if (instance.ready == null) instance.ready = new LinkedHashSet<>();

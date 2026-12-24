@@ -2,6 +2,15 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.22 (24.12.2026)
+
+* Индекс знает, какие машины RYSMachines построила твоя команда. Построенная машина считается станцией, которая у тебя есть: дерево крафта берёт её процессы само, на рейке способов она с пометкой «Станция есть».
+* У машины, которой ещё нет, в дереве короткая ссылка «сначала построить»: клик открывает её постройку на нужной ступени. Если процесс открыт выше твоей ступени, ссылка говорит, до какой достроить.
+* «Темп» открывает шаг на ступени твоей машины и пишет «у тебя: II». Ступень, которую ты выбрал сам, главнее и сохраняется; вариант «мои» у общей ступени возвращает построенные.
+* Доски в дереве делаются из бревна, палки из досок. Раньше они оставались сырьём, даже если бревно лежало в рюкзаке.
+* Нужен RYSCore 1.32.0 или новее.
+* EN: The index knows which RYSMachines machines your team has built. A built machine counts as a station you have: the craft tree picks its processes by itself, and the method rail says "You have the station". A machine you have not built yet gets a short "build it first" link in the tree that opens its structure at the stage you need. The rate calculator opens a step at the stage of your machine and says "you have: II"; a stage you pick yourself wins and is saved, and "mine" in the shared stage switch brings the built ones back. Planks in the tree are made from logs and sticks from planks; they used to stay raw even with a log in your backpack. Requires RYSCore 1.32.0 or newer.
+
 ## 0.3.21 (24.12.2026)
 
 * Дерево крафта, план и калькулятор темпа берут самородок из слитка, а не из переплавки кирки. Переработка инструментов, брони и других изделий обратно в сырьё предлагается сама, только если другого пути нет. В списке способов она осталась, выбрать её можно стрелками.

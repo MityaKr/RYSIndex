@@ -30,6 +30,7 @@ import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import works.repka.rysindex.RYSIndex;
 import works.repka.rysindex.model.Category;
+import works.repka.rysindex.model.RecipeView;
 import works.repka.rysindex.model.Stack;
 
 /**
@@ -39,7 +40,8 @@ import works.repka.rysindex.model.Stack;
  * Источники первой версии: катализатор категории лежит в инвентаре или в запомненном хранилище; меню категории
  * игрок открывал в этом мире (сверка с обработчиками переноса JEI); ручные отметки правым кликом по значку на рейке
  * (хранятся по миру). Блоки вокруг игрока не обходятся: поставленная машина без окна видна только по отметке.
- * Категория без катализатора, мультиблок и Custom Machinery считаются «неизвестно», а не «нет».
+ * Категория без катализатора, мультиблок и Custom Machinery считаются «неизвестно», а не «нет». О машинах, чей мод
+ * рассказывает ядру о постройках, известно точно ({@link Machines}): построенная «есть», непостроенная «неизвестно».
  */
 public final class Stations {
     public enum State { OWNED, MISSING, UNKNOWN }
@@ -77,12 +79,30 @@ public final class Stations {
 
     /** Номер состояния станций: растёт, когда меняется ответ хотя бы для одной категории. Входит в признаки дерева. */
     public static int version() {
+        syncBuilds();
         return version;
+    }
+
+    /** Ответ построек ({@link Machines#answers}), при котором посчитаны нынешние состояния. */
+    private static int builds;
+
+    private static void syncBuilds() {
+        int now = Machines.answers();
+        if (now == builds) return;
+        builds = now;
+        changed();
+    }
+
+    /** Что построить ради рецепта или null: машина годится, это не постройка либо игрок отметил станцию сам. */
+    @Nullable
+    static Machines.Need need(Category category, RecipeView recipe) {
+        return mark(category) != null ? null : Machines.need(category, recipe);
     }
 
     public static State state(@Nullable Category category) {
         if (category == null) return State.UNKNOWN;
         ensureLoaded();
+        syncBuilds();
         State cached = CACHE.get(category.id);
         if (cached != null) return cached;
         State s;
@@ -117,6 +137,8 @@ public final class Stations {
     private static State compute(Category c) {
         Boolean mark = MARKS.get(c.id);
         if (mark != null) return mark ? State.OWNED : State.MISSING;
+        State built = Machines.state(c);
+        if (built != null) return built;
         if (OPENED.contains(c.id)) return State.OWNED;
         if (c.stations.isEmpty() || MULTIBLOCK_MODS.contains(c.id.getNamespace()) || c.id.getPath().contains("multiblock")) return State.UNKNOWN;
         KNOWN.put(c.id, c);

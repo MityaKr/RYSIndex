@@ -194,6 +194,7 @@ public final class TreeScreen extends KeyedScreen {
         Draw.scissor(g, px + 1, bodyY, px + pw - 1, bodyY + bodyH);
         Node hovered = null;
         stationTip = null;
+        buildTip = null;
         for (int i = 0; i < nodes.size(); i++) {
             int y = bodyY + i * ROW - Math.round(scroll);
             if (y + ROW < bodyY || y > bodyY + bodyH) continue;
@@ -219,6 +220,7 @@ public final class TreeScreen extends KeyedScreen {
         } else if (rawHover != null) rawHover.renderTooltip(g, mx, my);
         else if (hovered != null && over(mx, my, px + PAD + hovered.depth * 12 + 9, 0, 18, height)) hovered.stack.renderTooltip(g, mx, my);
         else if (stationTip != null) Kit.tooltip(g, theme, List.of(stationTip, tr("rysindex.tree.no_station.tip")), mx, my);
+        else if (buildTip != null) Kit.tooltip(g, theme, buildTip, mx, my);
         else if (autocraftHot) Kit.tooltip(g, theme, List.of(tr("rysindex.tree.autocraft.tip")), mx, my);
         g.pose().popPose();
         Overlay.renderToast(this, g);
@@ -426,6 +428,7 @@ public final class TreeScreen extends KeyedScreen {
                 right -= 17;
             }
         }
+        if (n.toBuild != null && !have && !n.ordered && n.chosen() != null) right = buildFirst(g, t, n, right, y, mx, my, hov);
         if (!state.isEmpty()) {
             float sw = Draw.labelWidth(state, 12, Weight.REGULAR);
             Draw.label(g, state, right - sw, cy, 12, Weight.REGULAR, stateColor);
@@ -435,6 +438,24 @@ public final class TreeScreen extends KeyedScreen {
         Draw.label(g, Draw.ellipsize(label, right - (x + 29), 13, Weight.REGULAR), x + 29, cy, 13, Weight.REGULAR, have ? t.c("text.muted") : t.c("text.body"));
         return hov;
     }
+
+    /** Ссылка «сначала построить»: машины этого способа у команды ещё нет. Клик открывает карточку постройки. @return новый правый край */
+    private float buildFirst(GuiGraphics g, Theme t, Node n, float right, int y, int mx, int my, boolean inside) {
+        works.repka.rysindex.runtime.Machines.Need need = n.toBuild;
+        String text = need.stage() <= 1 ? tr("rysindex.tree.build_first")
+            : Component.translatable("rysindex.tree.build_first_stage", works.repka.rysindex.runtime.Machines.roman(need.stage())).getString();
+        float w = Draw.labelWidth(text, 12, Weight.REGULAR);
+        int x = (int) (right - w);
+        boolean hot = inside && over(mx, my, x, y, (int) w + 1, ROW);
+        Draw.label(g, text, right - w, y + ROW / 2f, 12, Weight.REGULAR, hot ? t.c("accent") : t.c("state.warn"));
+        hits.add(x, y, (int) w + 1, ROW, b -> RecipeScreen.openBuild(need.build(), need.stage()));
+        if (hot) buildTip = List.of(works.repka.ryscore.builds.ClientBuilds.name(need.build()).getString(), tr("rysindex.tree.build_first.tip"));
+        return right - w - 6;
+    }
+
+    /** Подсказка у «сначала построить» под курсором, null, если курсор не на ней. */
+    @Nullable
+    private List<String> buildTip;
 
     /** Значок «нет станции» на углу значка категории узла; под курсором запоминает подсказку. */
     private void noStation(GuiGraphics g, Theme t, Node n, int ix, int y, int mx, int my) {
@@ -464,6 +485,7 @@ public final class TreeScreen extends KeyedScreen {
     /** Вкладка «Все цели»: общая сумма по доске таблицей сырья или деревом. */
     private void drawAll(GuiGraphics g, Theme t, int mx, int my) {
         stationTip = null;
+        buildTip = null;
         Board.wantCombined();
         CraftTree sum = Board.combined();
         renderAllHeader(g, t, sum, mx, my);
@@ -484,6 +506,7 @@ public final class TreeScreen extends KeyedScreen {
         g.pose().translate(0, 0, 300);
         if (hover != null) hover.renderTooltip(g, mx, my);
         else if (stationTip != null) Kit.tooltip(g, t, List.of(stationTip, tr("rysindex.tree.no_station.tip")), mx, my);
+        else if (buildTip != null) Kit.tooltip(g, t, buildTip, mx, my);
         else if (autocraftHot) Kit.tooltip(g, t, List.of(tr("rysindex.tree.autocraft.tip")), mx, my);
         g.pose().popPose();
         Overlay.renderToast(this, g);
