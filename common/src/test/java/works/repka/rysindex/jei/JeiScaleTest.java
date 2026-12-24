@@ -78,14 +78,14 @@ class JeiScaleTest {
                 if (Math.floor(px * fit + 1e-6) / px >= fit * JeiScale.WHOLE_MIN) assertWholePixels(px, s);
             }
         }
-        // 100 %: 400 влезает в 208 при 0.5, это целое число пикселей и не мельче 0.8
+        // 100 %: 400 влезает в 238 при 0.5, это целое число пикселей и не мельче 0.8
         assertEquals(0.5, JeiScale.pick(2, 400, 120, AREA, HARD, 220), EPS);
-        // 100 %: 250 при целом 0.5 стал бы 125 из 208 места: ровно по ширине
-        assertEquals(208 / 250.0, JeiScale.pick(2, 250, 120, AREA, HARD, 220), EPS);
-        // 150 %: 250 при целых 2/3 даёт 167 из 208, это ещё не мельче 0.8: целое число пикселей
-        assertEquals(2 / 3.0, JeiScale.pick(3, 250, 120, AREA, HARD, 220), EPS);
-        // 150 %: 330 при целой 1/3 дал бы 110 из 208, это мельче 0.8: ровно по ширине
-        assertEquals(208 / 330.0, JeiScale.pick(3, 330, 120, AREA, HARD, 220), EPS);
+        // 100 %: 290 при целом 0.5 стал бы 145 из 238 места: ровно по ширине
+        assertEquals(238 / 290.0, JeiScale.pick(2, 290, 120, AREA, HARD, 220), EPS);
+        // 150 %: 290 при целых 2/3 даёт 193 из 238, это ещё не мельче 0.8: целое число пикселей
+        assertEquals(2 / 3.0, JeiScale.pick(3, 290, 120, AREA, HARD, 220), EPS);
+        // 150 %: 380 при целой 1/3 дал бы 127 из 238, это мельче 0.8: ровно по ширине
+        assertEquals(238 / 380.0, JeiScale.pick(3, 380, 120, AREA, HARD, 220), EPS);
     }
 
     @Test
@@ -127,8 +127,8 @@ class JeiScaleTest {
     void limitIsStandardCardArea() {
         // карточка 260: рейка 28, поля 7 и 5 с двух сторон, кнопка «+» 14 и зазор 6
         assertEquals(188, JeiScale.maxWidth());
-        // окно наибольшей ширины 280
-        assertEquals(208, JeiScale.hardWidth());
+        // окно наибольшей ширины 310
+        assertEquals(238, JeiScale.hardWidth());
     }
 
     @Test

@@ -63,7 +63,7 @@ public final class RecipeScreen extends KeyedScreen {
      * Шире окно не растёт, что бы ни лежало в разделе. Свои раскладки шириной до 200 (справка, структура) дают 272;
      * рецепты JEI подгоняются под {@link #RECIPE_AREA} и окно не раздвигают.
      */
-    private static final int MAX_CARD_W = 280;
+    private static final int MAX_CARD_W = 310;
     /**
      * Место под рецепт в карточке стандартной ширины с рейкой категорий: поля карточки и блока, кнопки «+» справа.
      * Под него подбирается масштаб рецептов JEI ({@link works.repka.rysindex.jei.JeiScale}).
