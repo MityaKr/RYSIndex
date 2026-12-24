@@ -63,6 +63,8 @@ public final class RateCalc {
         public int built;
         /** У рецепта нет времени: темп можно задать вручную. */
         public boolean untimed;
+        /** Что нужно один раз, а не в минуту: пресс-форма, катализатор, инструмент. */
+        public final List<Stack> kept = new ArrayList<>();
 
         Info(Object key, Stack stack) {
             this.key = key;
@@ -309,9 +311,13 @@ public final class RateCalc {
         RateModel.Proc p = new RateModel.Proc(recipe);
         p.tag = recipe;
         Map<Object, Double> ins = new LinkedHashMap<>();
-        for (Ing ing : recipe.inputs()) {
-            if (ing.isEmpty()) continue;
+        for (Takes.Take take : option.takes.list) {
+            Ing ing = take.ing();
             Stack s = perCraft(ing, picks.get(ing));
+            if (tree.kept(i.node, option, take, s)) {
+                i.kept.add(s);
+                continue;
+            }
             ins.merge(s.key(), (double) Math.max(1, s.amount), Double::sum);
             info.putIfAbsent(s.key(), new Info(s.key(), s));
         }

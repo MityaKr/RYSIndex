@@ -457,9 +457,10 @@ public final class RateScreen extends KeyedScreen {
             if (mods > 0 && mxp < colMach() - 70) mxp += chip(g, t, Component.translatable("rysindex.rate.chip.modules", mods).getString(), "mod", mxp, cy) + 3;
             if (info.rate.capped() && mxp < colMach() - 60) chip(g, t, tr("rysindex.rate.chip.cap"), "warn", mxp, cy);
         }
+        float chipEnd = 0;
         if (info.untimed && mxp < colMach() - 50) {
             String m = info.manual > 0 ? RateCalc.num(info.manual) + " " + RateCalc.unit(info.stack) : tr("rysindex.rate.chip.no_time");
-            chip(g, t, m, info.manual > 0 ? "mute" : "warn", mxp, cy);
+            chipEnd = mxp + chip(g, t, m, info.manual > 0 ? "mute" : "warn", mxp, cy);
         }
         // машин и загрузка
         if (s.counted() && s.machines > 0) {
@@ -479,7 +480,9 @@ public final class RateScreen extends KeyedScreen {
             Draw.round(g, tx, cy - 1, 22 * (float) Math.min(1, s.load), 2, 1, t.c("state.ok"));
         } else if (!s.counted()) {
             String nd = tr("rysindex.rate.no_data");
-            Draw.label(g, nd, colMach() - Draw.labelWidth(nd, 10.5f, Weight.REGULAR), cy, 10.5f, Weight.REGULAR, t.c("text.dim"));
+            float nx0 = colMach() - Draw.labelWidth(nd, 10.5f, Weight.REGULAR);
+            // у длинного имени пометка «темп не задан» доходит сюда и говорит то же самое
+            if (nx0 >= chipEnd + 3) Draw.label(g, nd, nx0, cy, 10.5f, Weight.REGULAR, t.c("text.dim"));
         }
     }
 
@@ -749,6 +752,10 @@ public final class RateScreen extends KeyedScreen {
                 Draw.label(g, Component.translatable("rysindex.rate.recipe_window", from + 1, to, n).getString(), x + 2, y + 3, 10.5f, Weight.REGULAR, t.c("text.muted"));
                 y += 12;
             }
+        }
+        if (!info.kept.isEmpty()) {
+            y = section(g, t, tr("rysindex.rate.once"), x, y, w);
+            for (Stack k : info.kept) y = note(g, t, k.name().getString(), x, y, w, t.c("text.body"));
         }
         RateSource src = info.source;
         String prefKey = info.prefKey();

@@ -1762,7 +1762,8 @@ public final class RecipeScreen extends KeyedScreen {
         boolean stored = false;
         Map<String, Integer> missing = new LinkedHashMap<>();
         Map<String, Integer> orderable = new LinkedHashMap<>();
-        List<Ing> inputs = recipe.inputs();
+        // присадка, без которой процесс идёт, нехваткой не считается
+        List<Ing> inputs = works.repka.rysindex.runtime.Supply.needed(recipe);
         works.repka.rysindex.runtime.Ae2Terminal.State[] states = works.repka.rysindex.runtime.Supply.states(inputs);
         for (int i = 0; i < inputs.size(); i++) {
             Ing in = inputs.get(i);

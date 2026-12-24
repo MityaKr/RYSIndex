@@ -217,8 +217,8 @@ public final class TreeScreen extends KeyedScreen {
             List<Component> lines = new ArrayList<>(rawHover.tooltipLines());
             lines.add(Component.translatable("rysindex.tree.truncated.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
             g.renderComponentTooltip(Minecraft.getInstance().font, lines, mx, my);
-        } else if (rawHover != null) rawHover.renderTooltip(g, mx, my);
-        else if (hovered != null && over(mx, my, px + PAD + hovered.depth * 12 + 9, 0, 18, height)) hovered.stack.renderTooltip(g, mx, my);
+        } else if (rawHover != null) (hoveredRaw == null ? rawHover : told(rawHover, hoveredRaw.need)).renderTooltip(g, mx, my);
+        else if (hovered != null && over(mx, my, px + PAD + hovered.depth * 12 + 9, 0, 18, height)) told(hovered.stack, hovered.needed).renderTooltip(g, mx, my);
         else if (stationTip != null) Kit.tooltip(g, theme, List.of(stationTip, tr("rysindex.tree.no_station.tip")), mx, my);
         else if (buildTip != null) Kit.tooltip(g, theme, buildTip, mx, my);
         else if (autocraftHot) Kit.tooltip(g, theme, List.of(tr("rysindex.tree.autocraft.tip")), mx, my);
@@ -433,9 +433,21 @@ public final class TreeScreen extends KeyedScreen {
             Draw.label(g, state, right - sw, cy, 12, Weight.REGULAR, stateColor);
             right -= sw + 6;
         }
-        String label = n.needed + "× " + n.stack.name().getString();
+        String label = amount(n.stack, n.needed);
         Draw.label(g, Draw.ellipsize(label, right - (x + 29), 13, Weight.REGULAR), x + 29, cy, 13, Weight.REGULAR, have ? t.c("text.muted") : t.c("text.body"));
         return hov;
+    }
+
+    /** «4× Зола», а у жидкости «1 000 мБ · Вода». */
+    private static String amount(Stack stack, long count) {
+        String name = stack.name().getString();
+        return stack instanceof works.repka.rysindex.model.FluidRes
+            ? Component.translatable("rysindex.tree.fluid", works.repka.rysindex.runtime.RateCalc.num(count), name).getString() : count + "× " + name;
+    }
+
+    /** Для подсказки: жидкость с нужным объёмом, а не «1 mB» из узла. */
+    private static Stack told(Stack stack, long count) {
+        return stack instanceof works.repka.rysindex.model.FluidRes ? stack.withAmount(count) : stack;
     }
 
     /** Ссылка «сначала построить»: машины этого способа у команды ещё нет. Клик открывает карточку постройки. @return новый правый край */

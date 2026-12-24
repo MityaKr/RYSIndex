@@ -628,6 +628,172 @@ class CraftTreeChoiceTest {
         assertEquals(1800, RateCalc.perCraft(ing, null).amount);
     }
 
+    // ---- 0.3.26: числа потока, запас самого предмета, станция при полных руках, что не тратится ----
+
+    private static RateSource.Flow flow(Item item, double perMinute) {
+        return RateSource.Flow.item(new ItemStack(item), perMinute);
+    }
+
+    /** Выщелачиватель: карточка потока показывает одну золу и минутный объём воды, а машина берёт 8 золы и 1000 мБ на 4 поташа. */
+    @Test
+    void flowTakesWhatTheRateSays() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        ResourceLocation boost = ResourceLocation.parse("eod:soap");
+        Recipe leach = new Recipe("eod:leacher/cold", MILL, List.of(item(potash), item(Items.CLAY_BALL)),
+            List.of(any(ash), Ing.of(new FluidRes(Fluids.WATER, 4000)), any(Items.HONEYCOMB), any(Items.DIAMOND)), 0);
+        leach.rate = new RateSource() {
+            @Override
+            public ResourceLocation rateId() {
+                return leach.id;
+            }
+
+            @Override
+            public List<Boost> rateBoosts() {
+                return List.of(Boost.builder(boost).build());
+            }
+
+            @Override
+            public Result rateAt(Setup setup) {
+                Result.Builder b = Result.builder().in(flow(ash, 32)).in(Flow.fluid(Fluids.WATER, 4000)).out(flow(potash, 16)).out(flow(Items.CLAY_BALL, 4));
+                if (setup.boost(boost)) b.in(flow(Items.HONEYCOMB, 2).asBoost());
+                return b.build();
+            }
+        };
+        world.add(leach);
+        CraftTree tree = tree(potash);
+        tree.setAmount(4);
+        assertRecipe("eod:leacher/cold", tree.root);
+        assertEquals(8, child(tree.root, ash).needed);
+        assertEquals(1000, child(tree.root, Fluids.WATER).needed);
+        // присадка не нужна, катализатор нужен один
+        assertEquals(3, tree.root.children.size());
+        assertEquals(1, child(tree.root, Items.DIAMOND).needed);
+        assertEquals(3, Supply.needed(leach).size());
+        tree.setAmount(5);
+        assertEquals(10, child(tree.root, ash).needed);
+        assertEquals(1250, child(tree.root, Fluids.WATER).needed);
+    }
+
+    /** Поток из одних жидкостей: карточка и темп совпадают, но это минута работы, а не партия, которую берут целиком. */
+    @Test
+    void liquidFlowIsNotABatch() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        Recipe cool = new Recipe("eod:turbine/chain", MILL, List.of(new FluidRes(Fluids.LAVA, 30000)),
+            List.of(Ing.of(new FluidRes(Fluids.WATER, 30000))), 0);
+        cool.rate = new RateSource() {
+            @Override
+            public ResourceLocation rateId() {
+                return cool.id;
+            }
+
+            @Override
+            public Result rateAt(Setup setup) {
+                return Result.builder().in(Flow.fluid(Fluids.WATER, 30000)).out(Flow.fluid(Fluids.LAVA, 30000)).build();
+            }
+        };
+        world.nature.remove(Fluids.LAVA);
+        world.add(cool);
+        CraftTree tree = new CraftTree(new FluidRes(Fluids.LAVA, 1), world);
+        tree.setAmount(4500);
+        assertEquals(4500, child(tree.root, Fluids.WATER).needed);
+    }
+
+    /** Цикл: карточка показывает партию целиком, и лишнее от партии остаётся. */
+    @Test
+    void batchKeepsTheNumbersOfTheCard() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        Recipe batch = new Recipe("eod:batch", MILL, 0, Items.BRICK, 4, List.of(new Ing(List.of(new ItemRes(new ItemStack(Items.CLAY_BALL, 6))), null)));
+        batch.rate = new RateSource() {
+            @Override
+            public ResourceLocation rateId() {
+                return batch.id;
+            }
+
+            @Override
+            public Result rateAt(Setup setup) {
+                return Result.builder().in(flow(Items.CLAY_BALL, 9)).out(flow(Items.BRICK, 6)).build();
+            }
+        };
+        world.add(batch);
+        CraftTree tree = tree(Items.BRICK);
+        tree.setAmount(5);
+        assertEquals(2, tree.root.crafts);
+        assertEquals(12, child(tree.root, Items.CLAY_BALL).needed);
+    }
+
+    /** Слиток из пыли, пыль из слитка: слиток в рюкзаке не делает этот круг кратчайшим, и «сейчас» так не сделать. */
+    @Test
+    void ownStockIsNotAWayToTheItem() {
+        world.recipes.clear();
+        smelt("minecraft:ingot_from_dust", Items.IRON_INGOT, Items.GRAY_DYE);
+        world.add(new Recipe("othermod:crush_ingot", WASHING, 100, Items.GRAY_DYE, 1, List.of(any(Items.NETHERITE_INGOT, Items.IRON_INGOT))));
+        craft("minecraft:ingot_from_bloom", Items.IRON_INGOT, 1, Items.CLAY_BALL, Items.CLAY_BALL);
+        smelt("minecraft:bloom", Items.CLAY_BALL, Items.RAW_IRON);
+        world.have.put(Items.IRON_INGOT, 1);
+        for (boolean shortest : new boolean[] {false, true}) {
+            CraftTree tree = tree(Items.IRON_INGOT);
+            if (shortest) tree.setShortest(true);
+            assertRecipe("minecraft:ingot_from_bloom", tree.root);
+            tree.setAmount(9);
+            tree.choose(tree.root, world.recipe("minecraft:ingot_from_dust"));
+            Node dust = child(tree.root, Items.GRAY_DYE);
+            for (Node c : dust.children) assertFalse(c.satisfied(), "запас самого слитка");
+            assertFalse(tree.raw.isEmpty());
+        }
+    }
+
+    /** Стержень: прокатный стан чужой, пресс свой, станций нет обеих, слиток в рюкзаке, формы нет. */
+    @Test
+    void everythingInHandBeatsTheOwnRecipe() {
+        world.recipes.clear();
+        for (Category c : List.of(WASHING, MILL)) world.states.put(c, Stations.State.MISSING);
+        world.add(new Recipe("othermod:rolling", WASHING, 0, Items.LIGHTNING_ROD, 2, List.of(any(Items.IRON_INGOT))));
+        world.add(new Recipe("minecraft:press", MILL, 0, Items.LIGHTNING_ROD, 2, List.of(any(Items.IRON_INGOT), mold())));
+        // форма добывается: свой рецепт первый, а со слитком в рюкзаке ближе чужой
+        world.nature.put(Items.FLOWER_BANNER_PATTERN, List.of());
+        assertRecipe("minecraft:press", tree(Items.LIGHTNING_ROD).root);
+        world.have.put(Items.IRON_INGOT, 1);
+        assertRecipe("othermod:rolling", tree(Items.LIGHTNING_ROD).root);
+        // форму ещё делать: чужой рецепт без неё ближе и без слитка
+        world.nature.remove(Items.FLOWER_BANNER_PATTERN);
+        craft("minecraft:mold", Items.FLOWER_BANNER_PATTERN, 1, Items.PAPER);
+        assertRecipe("othermod:rolling", tree(Items.LIGHTNING_ROD).root);
+        world.have.clear();
+        assertRecipe("othermod:rolling", tree(Items.LIGHTNING_ROD).root);
+        world.have.put(Items.IRON_INGOT, 1);
+        // форма тоже есть: свой рецепт снова первый
+        world.have.put(Items.FLOWER_BANNER_PATTERN, 1);
+        assertRecipe("minecraft:press", tree(Items.LIGHTNING_ROD).root);
+    }
+
+    private static Ing mold() {
+        return Ing.kept(List.of(item(Items.FLOWER_BANNER_PATTERN)), null);
+    }
+
+    /** Форма нужна одна на весь заказ и на все ветки. */
+    @Test
+    void oneMoldForTheWholeOrder() {
+        world.recipes.clear();
+        world.add(new Recipe("minecraft:press_rod", WASHING, 0, Items.LIGHTNING_ROD, 1, List.of(any(Items.COPPER_INGOT), mold())));
+        world.add(new Recipe("minecraft:press_bar", WASHING, 0, Items.IRON_BARS, 1, List.of(any(Items.IRON_INGOT), mold())));
+        craft("minecraft:mold", Items.FLOWER_BANNER_PATTERN, 1, Items.PAPER);
+        craft("minecraft:cage", Items.LANTERN, 1, Items.LIGHTNING_ROD, Items.IRON_BARS);
+        CraftTree tree = tree(Items.LANTERN);
+        tree.setAmount(16);
+        assertEquals(1, child(child(tree.root, Items.LIGHTNING_ROD), Items.FLOWER_BANNER_PATTERN).needed);
+        assertEquals(16, child(child(tree.root, Items.LIGHTNING_ROD), Items.COPPER_INGOT).needed);
+        assertEquals(1, tree.raw.get(Items.PAPER).need);
+        assertEquals(0, child(child(tree.root, Items.IRON_BARS), Items.FLOWER_BANNER_PATTERN).remaining());
+        // «Темп» форму в поток не пишет: её узнаёт то же правило
+        CraftTree.Option option = child(tree.root, Items.LIGHTNING_ROD).chosen();
+        for (Takes.Take take : option.takes.list) {
+            assertEquals(take.ing().kept, tree.kept(child(tree.root, Items.LIGHTNING_ROD), option, take, take.ing().options.get(0)));
+        }
+    }
+
     /** Имя машины из блоков это название категории, а не «Контроллер: …». */
     @Test
     void machineNameHasNoController() {
@@ -788,6 +954,7 @@ class CraftTreeChoiceTest {
         final List<Ing> in;
         /** Ступень машины, с которой процесс открыт; 0: темпа машина не отдаёт. */
         final int stage;
+        RateSource rate;
 
         Recipe(String id, Category category, int ticks, Item out, int count, List<Ing> in) {
             this(id, category, ticks, out, count, in, 0);
@@ -814,7 +981,7 @@ class CraftTreeChoiceTest {
 
         @Override
         public RateSource rateSource() {
-            return stage == 0 ? null : BuildsForTest.rate(id, stage, 3);
+            return rate != null ? rate : stage == 0 ? null : BuildsForTest.rate(id, stage, 3);
         }
 
         @Override

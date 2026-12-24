@@ -17,17 +17,25 @@ public final class Ing {
     /** Ингредиент игры, из которого собран список: по нему тег узнаётся только когда понадобится. */
     @Nullable
     private final Ingredient source;
+    /** Вход работает, но не тратится (пресс-форма, катализатор): на весь заказ нужен один. */
+    public final boolean kept;
     private String lazyTag;
     private boolean tagRead;
 
     public Ing(List<Stack> options, @Nullable String tag) {
-        this(options, tag, null);
+        this(options, tag, null, false);
     }
 
-    private Ing(List<Stack> options, @Nullable String tag, @Nullable Ingredient source) {
+    /** Вход, который остаётся после работы ({@link #kept}). */
+    public static Ing kept(List<Stack> options, @Nullable String tag) {
+        return new Ing(options, tag, null, true);
+    }
+
+    private Ing(List<Stack> options, @Nullable String tag, @Nullable Ingredient source, boolean kept) {
         this.options = options;
         this.tag = tag;
         this.source = source;
+        this.kept = kept;
     }
 
     /**
@@ -61,7 +69,7 @@ public final class Ing {
         for (ItemStack s : items) {
             if (!s.isEmpty()) out.add(new ItemRes(s));
         }
-        return out.isEmpty() ? EMPTY : new Ing(out, null, out.size() > 1 ? ingredient : null);
+        return out.isEmpty() ? EMPTY : new Ing(out, null, out.size() > 1 ? ingredient : null, false);
     }
 
     public boolean isEmpty() {

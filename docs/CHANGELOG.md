@@ -2,6 +2,17 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.26 (24.12.2026)
+
+* Дерево считает машины с потоком теми же числами, что «Темп»: на 4 поташа нужно 8 золы и 1 000 мБ воды.
+* У жидкостей в дереве подписаны миллибакеты, и подсказка показывает нужный объём.
+* Предмет больше не делается из самого себя: слиток в рюкзаке не превращает путь «слиток, пыль, слиток» в кратчайший, а «Сравнить» не обещает, что так можно сделать сейчас.
+* Если всё нужное уже в рюкзаке и не хватает только станции, такой рецепт идёт раньше длинной подготовки: железный стержень прокатывают из слитка. Рецепт с формой, которую ещё надо сделать, тоже уступает рецепту без неё.
+* Пресс-форма, пресс высекателя, катализатор и молот нужны одни на весь заказ. «Темп» не пишет их расход в минуту, а показывает на вкладке «Шаг» в строке «Нужно один раз».
+* Необязательная присадка машины не считается нехваткой.
+* В «Темпе» пометка «темп не задан» не налезает на соседнюю колонку.
+* EN: The tree counts flow machines with the same numbers as the Rate window: 4 potash take 8 ash and 1,000 mB of water. Fluids are labelled in mB, and the tooltip shows the needed volume. An item is no longer made from itself: an ingot in the backpack does not turn "ingot, dust, ingot" into the shortest way, and Compare does not promise you can do it now. When everything needed is already in the backpack and only the station is missing, that recipe goes before a long preparation: an iron rod is rolled from an ingot. A recipe with a mold you have yet to make also gives way to one without it. A press mold, an inscriber press, a catalyst or a hammer is needed once for the whole order; the Rate window no longer lists it per minute and shows it on the Step tab under "Needed once". An optional machine additive is not reported as missing. The "no rate set" note no longer overlaps the next column.
+
 ## 0.3.25 (24.12.2026)
 
 * Дерево крафта ведёт к тому, что добывают в мире. Андезит, диорит, булыжник, песок, бревно, кварц, уголь и редстоун теперь сырьё, и рядом написано, из какого блока они выпадают.

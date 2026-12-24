@@ -397,9 +397,12 @@ public final class JeiRecipeView<T> implements RecipeView {
         outputs = new ArrayList<>();
         IRecipeLayoutDrawable<T> l = layout();
         if (l == null) return;
+        boolean plates = inscribes();
+        int place = -1;
         for (IRecipeSlotView slot : l.getRecipeSlotsView().getSlotViews()) {
             RecipeIngredientRole role = slot.getRole();
             if (role == RecipeIngredientRole.RENDER_ONLY) continue;
+            if (role == RecipeIngredientRole.INPUT) place++;
             List<Stack> options = new ArrayList<>();
             slot.getAllIngredients().forEach(t -> {
                 Stack s = bridge.fromTyped(t);
@@ -407,7 +410,23 @@ public final class JeiRecipeView<T> implements RecipeView {
             });
             if (options.isEmpty()) continue;
             if (role == RecipeIngredientRole.OUTPUT) outputs.addAll(options);
+            else if (role == RecipeIngredientRole.CATALYST || plates && place != 1) inputs.add(Ing.kept(options, tagOf(slot)));
             else inputs.add(new Ing(options, tagOf(slot)));
+        }
+    }
+
+    /**
+     * Высекатель AE2 печатает прессом: верхняя и нижняя ячейки остаются на месте. JEI отмечает их обычными входами, а
+     * различает печать и сборку сам рецепт ({@code InscriberRecipe.getProcessType}). AE2 в сборке может не быть, поэтому
+     * отражением. Порядок ячеек карточки: верх, середина, низ.
+     */
+    private boolean inscribes() {
+        if (!category.getRecipeType().getUid().toString().equals("ae2:inscriber")
+            || !(recipe instanceof net.minecraft.world.item.crafting.RecipeHolder<?> holder)) return false;
+        try {
+            return String.valueOf(holder.value().getClass().getMethod("getProcessType").invoke(holder.value())).equals("INSCRIBE");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
         }
     }
 

@@ -58,6 +58,11 @@ public final class Supply {
         return out;
     }
 
+    /** Входы рецепта без необязательных присадок машины. */
+    public static List<Ing> needed(works.repka.rysindex.model.RecipeView recipe) {
+        return recipe.rateSource() == null ? recipe.inputs() : Takes.of(recipe, recipe.inputs()).inputs();
+    }
+
     /** Ингредиент из предметов, который надо проверять. */
     private static boolean counted(Ing ing) {
         if (ing.isEmpty()) return false;

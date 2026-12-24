@@ -48,13 +48,16 @@ public final class CraftTree {
         final boolean packed;
         /** Металл добывают, расплавляя изделие (компас, дверь) или мелочь: слиток для того же рецепта обычнее. */
         final boolean wasteful;
+        /** Что рецепт берёт: без присадок, с пометкой у того, что не тратится. */
+        final Takes takes;
 
         Option(Candidate c, boolean reversible, boolean share, boolean split, boolean packed) {
-            this(c.category(), c.recipe(), reversible, share, c.recycling(), split, c.transfer(), c.side(), c.fromNature(), c.processing(), c.wasteful(), packed);
+            this(c.takes(), c.category(), c.recipe(), reversible, share, c.recycling(), split, c.transfer(), c.side(), c.fromNature(), c.processing(), c.wasteful(), packed);
         }
 
-        private Option(Category category, RecipeView recipe, boolean reversible, boolean share, boolean recycling, boolean split,
+        private Option(Takes takes, Category category, RecipeView recipe, boolean reversible, boolean share, boolean recycling, boolean split,
                        boolean transfer, boolean side, boolean fromNature, boolean processing, boolean wasteful, boolean packed) {
+            this.takes = takes;
             this.packed = packed;
             this.wasteful = wasteful;
             this.transfer = transfer;
@@ -314,7 +317,7 @@ public final class CraftTree {
     private record Loaded(List<Candidate> candidates, Set<Object> madeFromThis, String sources) {}
 
     /** О рецепте всё, что не зависит от места узла в дереве; поля те же, что у {@link Option}. */
-    private record Candidate(Category category, RecipeView recipe, List<Ing> inputs, boolean unpacking, boolean singleKind, boolean recycling,
+    private record Candidate(Category category, RecipeView recipe, Takes takes, List<Ing> inputs, boolean unpacking, boolean singleKind, boolean recycling,
                              boolean transfer, boolean side, boolean fromNature, boolean processing, boolean wasteful) {}
 
     /** Всё, что дерево спрашивает у игры: рецепты, запасы, станции, рецепт по умолчанию. Тесты подставляют своё. */
@@ -757,7 +760,9 @@ public final class CraftTree {
                 break;
             }
         }
-        node.crafts = (remaining + perCraft - 1) / perCraft;
+        // поток: числа карточки за разное время, поэтому расход считается по темпу машины, на сколько угодно штук точно
+        double perMinute = option.takes.out(key), minutes = perMinute > 0 ? remaining / perMinute : 0;
+        node.crafts = perMinute > 0 ? Math.max(1, (long) Math.ceil(minutes - 1e-6)) : (remaining + perCraft - 1) / perCraft;
         if (node.fromInventory > 0) {
             // часть взята из запасов, остальное крафтится: взятое тоже строка итога, иначе столбец «Инвентарь» его теряет
             Leaf taken = leaves.computeIfAbsent(key, k -> new Leaf(node.stack));
@@ -765,7 +770,7 @@ public final class CraftTree {
             taken.inventory += node.fromInventory - node.fromStorage;
             taken.storage += node.fromStorage;
         }
-        long extra = node.crafts * perCraft - remaining;
+        long extra = perMinute > 0 ? 0 : node.crafts * perCraft - remaining;
         if (extra > 0) surplus.merge(key, extra, Long::sum);
         steps++;
         stations.add(option.category);
@@ -777,22 +782,26 @@ public final class CraftTree {
         }
 
         // одинаковые ингредиенты рецепта объединяются в один дочерний узел
-        Map<Object, long[]> totals = new LinkedHashMap<>();
+        Map<Object, double[]> totals = new LinkedHashMap<>();
+        // что останется после работы: молот, пресс-форма, катализатор
+        Map<Object, Long> kept = new HashMap<>();
         Map<Object, Ing> ings = new HashMap<>();
         Map<Object, Stack> picks = new HashMap<>();
-        for (Ing ing : option.recipe.inputs()) {
-            if (ing.isEmpty()) continue;
+        for (Takes.Take take : option.takes.list) {
+            Ing ing = take.ing();
             Stack pick = pick(node, ing);
             long per = Math.max(1, pick.amount);
             // инструмент на весь заказ один: топором обтёсывают все брёвна
-            totals.computeIfAbsent(pick.key(), k -> new long[1])[0] += per * (isTool(node, option, pick) ? 1 : node.crafts);
+            boolean stays = kept(node, option, take, pick);
+            if (stays) kept.merge(pick.key(), per, Long::sum);
+            totals.computeIfAbsent(pick.key(), k -> new double[1])[0] += stays ? per : perMinute > 0 ? take.flow() * minutes : per * node.crafts;
             ings.putIfAbsent(pick.key(), ing);
             picks.putIfAbsent(pick.key(), pick);
         }
         List<Node> old = new ArrayList<>(node.children);
         node.children.clear();
         try {
-            for (Map.Entry<Object, long[]> e : totals.entrySet()) {
+            for (Map.Entry<Object, double[]> e : totals.entrySet()) {
                 Node child = null;
                 for (Node o : old) {
                     if (o.stack.key().equals(e.getKey())) {
@@ -802,9 +811,13 @@ public final class CraftTree {
                 }
                 if (child == null) child = new Node(picks.get(e.getKey()).withAmount(1), node);
                 child.ing = ings.get(e.getKey());
-                child.needed = e.getValue()[0];
+                child.needed = Math.max(1, (long) Math.ceil(e.getValue()[0] - 1e-6));
                 node.children.add(child);
-                visit(child, true);
+                // сам себя ресурс не заменит: слиток из пыли, пыль из слитка, который уже лежит в рюкзаке
+                visit(child, !node.hasAncestor(e.getKey()));
+                // не потраченное ждёт следующую ветку: один молот на всё дерево
+                Long stays = kept.get(e.getKey());
+                if (stays != null) surplus.merge(e.getKey(), stays, Long::sum);
             }
         } catch (Pending pending) {
             // обход прерван: возвращаем узлы, до которых не дошли, иначе пропадёт выбор рецептов в них
@@ -899,15 +912,20 @@ public final class CraftTree {
      * который вообще можно получить: сборки сводят одинаковые пластины к одной, и у остальных рецептов не остаётся.
      */
     private Stack pick(@org.jetbrains.annotations.Nullable Node node, Ing ing) {
+        return pick(node, ing, Set.of());
+    }
+
+    /** @param path ресурсы, ради которых всё и делается: запас самого искомого предмета путём к нему не служит */
+    private Stack pick(@org.jetbrains.annotations.Nullable Node node, Ing ing, Set<Object> path) {
         for (Stack o : ing.options) {
-            if (pool.getOrDefault(o.key(), 0L) > 0) return o;
+            if (pool.getOrDefault(o.key(), 0L) > 0 && !isAncestor(node, o) && !path.contains(o.key())) return o;
         }
         Stack first = ing.options.get(0);
         if (ing.options.size() == 1) return first;
-        for (Stack o : ing.options) if (world.nature(o) != null && !isAncestor(node, o)) return o;
+        for (Stack o : ing.options) if (world.nature(o) != null && !isAncestor(node, o) && !path.contains(o.key())) return o;
         for (int i = 0; i < Math.min(PICK_LIMIT, ing.options.size()); i++) {
             Stack o = ing.options.get(i);
-            if (!isAncestor(node, o) && obtainable(o)) return o;
+            if (!isAncestor(node, o) && !path.contains(o.key()) && obtainable(o)) return o;
         }
         return first;
     }
@@ -982,6 +1000,12 @@ public final class CraftTree {
         boolean suspect = item instanceof net.minecraft.world.item.GameMasterBlockItem || item instanceof net.minecraft.world.item.SpawnEggItem
             || item instanceof net.minecraft.world.item.BlockItem b && b.getBlock().defaultDestroyTime() < 0;
         return suspect && !obtainable(stack);
+    }
+
+    /** Вход остаётся после работы: пресс-форма, катализатор, инструмент, предмет, который верстак возвращает целым. */
+    boolean kept(Node node, Option option, Takes.Take take, Stack input) {
+        return take.kept() || isTool(node, option, input)
+            || !input.item().isEmpty() && !option.recycling && isGrid(option.category) && world.remainder(input).is(input.item().getItem());
     }
 
     /** Инструмент работает, а не расходуется: остаётся в сетке или это топор, кирка, лопата, мотыга, ножницы. */
@@ -1227,21 +1251,10 @@ public final class CraftTree {
      * Попутный выход. Машина с темпом сама говорит, какой выход у неё главный. У остальных главный первый; жидкости
      * одной перегонки равны между собой.
      */
-    private static boolean isSide(Object key, RecipeView recipe) {
+    private static boolean isSide(Object key, RecipeView recipe, Takes takes) {
         List<Stack> outs = recipe.outputs();
-        Object main = null;
-        try {
-            works.repka.ryscore.rate.RateSource rate = recipe.rateSource();
-            if (rate != null) {
-                var result = rate.rateAt(works.repka.ryscore.rate.RateSource.Setup.plain());
-                if (result.main() < result.outs().size()) {
-                    var flow = result.outs().get(result.main());
-                    main = flow.item() != null ? flow.item().getItem() : flow.fluid();
-                }
-            }
-        } catch (RuntimeException e) {
-            // чужой источник не ломает дерево: главный выход решает порядок
-        }
+        var rate = takes.rate;
+        Object main = rate != null && rate.main() < rate.outs().size() ? Takes.key(rate.outs().get(rate.main())) : null;
         if (main != null) {
             for (Stack o : outs) if (o.key().equals(main)) return !main.equals(key);
         }
@@ -1336,7 +1349,8 @@ public final class CraftTree {
                         continue;
                     }
                     if (candidates.size() >= 96) continue;
-                    List<Ing> inputs = r.inputs();
+                    Takes takes = Takes.of(r, r.inputs());
+                    List<Ing> inputs = takes.inputs();
                     int kinds = 0;
                     for (Ing ing : inputs) if (!ing.isEmpty()) kinds++;
                     if (kinds == 0) continue;
@@ -1351,8 +1365,8 @@ public final class CraftTree {
                         }
                     }
                     boolean fromNature = isFromNature(inputs);
-                    candidates.add(new Candidate(g.category(), r, inputs, unpacking, singleKind,
-                        isRecycling(stack, inputs, singleKind, r.ticks() > 0, usedIn), isTransfer(stack, r, inputs), isSide(key, r),
+                    candidates.add(new Candidate(g.category(), r, takes, inputs, unpacking, singleKind,
+                        isRecycling(stack, inputs, singleKind, r.ticks() > 0, usedIn), isTransfer(stack, r, inputs), isSide(key, r, takes),
                         fromNature, fromNature && kinds == 1 && !isGrid(g.category()), isWasteful(stack, g.category(), inputs)));
                     // входы и выходы уже прочитаны; раскладка JEI нужна только для показа, а держать её
                     // у каждого кандидата каждого дерева дорого по памяти
@@ -1424,6 +1438,10 @@ public final class CraftTree {
     private static final int FOREIGN = 3, PROCESSING = -2, UNSEEN = 5;
     /** Расплавленное изделие вместо слитка; ингредиент, который сам делается из этого же ресурса. */
     private static final int WASTEFUL = 2, PACKED = 12, CIRCULAR = 50;
+    /** Всё нужное уже лежит у игрока, не хватает только станции: это ближе, чем свой рецепт с длинной подготовкой. */
+    private static final int IN_HAND = -FOREIGN - 1;
+    /** Форма, которой у игрока нет и которую ещё делать: это отдельная работа, чужой рецепт без формы ближе. */
+    private static final int MOLD = FOREIGN + 1;
     /** Столько лучших способов проверяется на неизвестные ингредиенты: их рецепты приходится искать. */
     private static final int UNSEEN_LIMIT = 12;
     private static final int NEVER = 1000;
@@ -1470,14 +1488,16 @@ public final class CraftTree {
      *   <li>рецепт, который задал игрок или сборка;</li>
      *   <li>то, что добывается в мире ({@link World#nature}: порода, руда, бревно и то, что из них выпадает), это сырьё,
      *       даже если у него есть свой рецепт. Самородок из слитка остаётся: доля от целого обычнее добычи;</li>
-     *   <li>рецепт, для которого у игрока есть все ингредиенты и станция ему доступна;</li>
+     *   <li>рецепт, для которого у игрока есть все ингредиенты и станция ему доступна. Если нет только станции, рецепт
+     *       становится дешевле, см. {@link #IN_HAND};</li>
      *   <li>разборка обратимой пары (блок в слитки), если целое лежит у игрока и его хватает на всё нужное;</li>
      *   <li>если своего рецепта нет, а предмет добывается с мобов, из блоков или сундуков, он считается сырьём: в больших
      *       сборках у нити или кости десятки рецептов из чужих модов, и дерево уходило в них вместо «убить паука».
      *       Металл сюда не входит: слиток с зомби это случайность, а не путь;</li>
      *   <li>самый дешёвый способ: станция, которая есть, раньше неизвестной и той, которой нет, непостроенная машина
      *       последняя, и чем выше ступень, тем дальше. Свой рецепт (мод предмета) раньше чужого, плавка добытого раньше
-     *       обоих. Рецепт самой сборки (kubejs) равен своему. Способ, в котором
+     *       обоих. Рецепт самой сборки (kubejs) равен своему. Форма, которую ещё надо сделать, стоит дороже чужого
+     *       рецепта без неё. Способ, в котором
      *       неизвестно, откуда ингредиент, уступает соседнему, а ходящий по кругу не берётся;</li>
      *   <li>переработка изделия в сырьё (переплавка кирки) и наполнение тары, только если другого пути нет.</li>
      * </ol>
@@ -1519,10 +1539,13 @@ public final class CraftTree {
                 side = better(side, r, 0);
             } else {
                 usual.add(r);
+                boolean inHand = access <= MISSING && allInHand(node, o);
+                if (inHand && access > UNKNOWN) r.cost += IN_HAND;
+                if (needsMold(o)) r.cost += MOLD;
                 // своя машина, которую ещё строить, не повод бросать то, что выпадает само
                 anyOwn |= isOwn && access <= MISSING;
                 anyShare |= o.share;
-                if (access <= UNKNOWN && allInHand(o)) ready = better(ready, r, 0);
+                if (inHand && access <= UNKNOWN) ready = better(ready, r, 0);
             }
         }
         if (!top && !anyShare && world.nature(node.stack) != null) {
@@ -1547,7 +1570,7 @@ public final class CraftTree {
 
     /** Наполнение тары: на входе жидкость, на выходе предмет. */
     private static boolean isFilling(Option o) {
-        for (Ing ing : o.recipe.inputs()) if (!ing.isEmpty() && ing.options.get(0).item().isEmpty()) return true;
+        for (Ing ing : o.takes.inputs()) if (ing.options.get(0).item().isEmpty()) return true;
         return false;
     }
 
@@ -1561,13 +1584,26 @@ public final class CraftTree {
         return node.sources != null && !node.sources.isEmpty();
     }
 
-    private boolean allInHand(Option o) {
+    /** Нужна ли рецепту форма, которой нет ни в запасе, ни в мире: её саму придётся делать. */
+    private boolean needsMold(Option o) {
+        for (Ing ing : o.takes.inputs()) {
+            if (!ing.kept) continue;
+            boolean near = false;
+            for (Stack s : ing.options) {
+                near |= pool.getOrDefault(s.key(), 0L) > 0 || world.nature(s) != null || !loaded(s).sources().isEmpty();
+                if (near) break;
+            }
+            if (!near) return true;
+        }
+        return false;
+    }
+
+    private boolean allInHand(Node node, Option o) {
         boolean any = false;
-        for (Ing ing : o.recipe.inputs()) {
-            if (ing.isEmpty()) continue;
+        for (Ing ing : o.takes.inputs()) {
             any = true;
             boolean have = false;
-            for (Stack s : ing.options) have |= pool.getOrDefault(s.key(), 0L) > 0;
+            for (Stack s : ing.options) have |= pool.getOrDefault(s.key(), 0L) > 0 && !node.hasAncestor(s.key());
             if (!have) return false;
         }
         return any;
@@ -1581,8 +1617,7 @@ public final class CraftTree {
             for (Rated r : usual) if (r.cost < NEVER && (best == null || r.cost < best.cost)) best = r;
             if (best == null || best.checked || checked >= UNSEEN_LIMIT) return best;
             best.checked = true;
-            for (Ing ing : best.option.recipe.inputs()) {
-                if (ing.isEmpty()) continue;
+            for (Ing ing : best.option.takes.inputs()) {
                 Stack pick = pick(node, ing);
                 Reach reach = pool.getOrDefault(pick.key(), 0L) > 0 ? Reach.OPEN : !obtainable(pick) ? Reach.UNKNOWN
                     : reach(node, pick, new HashSet<>(), new int[] {REACH_BUDGET});
@@ -1606,8 +1641,7 @@ public final class CraftTree {
         long crafts = (node.remaining() + per - 1) / per;
         long need = 0;
         Object source = null;
-        for (Ing ing : o.recipe.inputs()) {
-            if (ing.isEmpty()) continue;
+        for (Ing ing : o.takes.inputs()) {
             Stack pick = pick(node, ing);
             if (source == null) source = pick.key();
             need += Math.max(1, pick.amount) * crafts;
@@ -1669,12 +1703,14 @@ public final class CraftTree {
      */
     private int steps(Stack stack, int depth, Set<Object> path, boolean target) {
         Object key = stack.key();
+        // запас самого предмета, ради которого всё делается, раньше круга не считается: слиток из пыли из слитка
+        if (path.contains(key)) return FAR;
         if (!target && pool != null && pool.getOrDefault(key, 0L) > 0) return 0;
         // то, что закажет сеть, шагов игрока не требует
         if (!target && craftSet.contains(key)) return 0;
         Integer known = costMemo.get(key);
         if (known != null) return known;
-        if (depth >= SHORT_DEPTH || path.contains(key)) return FAR;
+        if (depth >= SHORT_DEPTH) return FAR;
         if (loaded.size() >= SHORT_ITEMS && !loaded.containsKey(key)) return FAR;
         Loaded info = loaded(stack);
         String namespace = stack.namespace();
@@ -1731,7 +1767,7 @@ public final class CraftTree {
                 Set<Object> seen = new HashSet<>();
                 for (Ing ing : c.inputs()) {
                     if (ing.isEmpty() || ing.options.isEmpty()) continue;
-                    Stack pick = pick(null, ing);
+                    Stack pick = pick(null, ing, path);
                     if (!seen.add(pick.key())) continue;
                     total += steps(pick, depth + 1, path, false);
                     if (total >= best) break;
