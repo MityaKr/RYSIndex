@@ -72,6 +72,11 @@ public interface RecipeView {
 
     default void mouseReleased(int x, int y, double mouseX, double mouseY, int button) {}
 
+    /** Рецепт берёт то, чего нет ни среди {@link #inputs}, ни в темпе: ману, источник. Нет входов и тут «нет», значит он бесплатный. */
+    default boolean takesUnseen() {
+        return false;
+    }
+
     /** Длительность одного выполнения в тиках; 0, если рецепт ручной или время неизвестно. */
     default int ticks() {
         return 0;

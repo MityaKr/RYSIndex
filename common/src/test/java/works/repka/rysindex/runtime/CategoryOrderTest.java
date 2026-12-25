@@ -36,6 +36,16 @@ class CategoryOrderTest {
         assertFalse(order.get(0).startsWith("packaged"));
     }
 
+    /** Желчь: первой открывалась карточка слива из ячейки и ведра, а не машина (0.3.35). */
+    @Test
+    void pouringGoesAfterRealRecipes() {
+        int drain = CategoryOrder.place(CategoryOrder.MACHINE, true);
+        assertTrue(drain > CategoryOrder.place(CategoryOrder.MACHINE, false));
+        assertTrue(drain > CategoryOrder.place(CategoryOrder.CRAFTING, false));
+        assertTrue(drain < CategoryOrder.place(CategoryOrder.LINK, false));
+        assertEquals(CategoryOrder.place(CategoryOrder.LOOT, false), CategoryOrder.place(CategoryOrder.LOOT, true));
+    }
+
     @Test
     void serviceStaysBeforeLoot() {
         assertTrue(rank("packagedauto:packaging", CategoryOrder.DEFAULT_SERVICE) < rank("jeresources:mob", CategoryOrder.DEFAULT_SERVICE));

@@ -72,6 +72,20 @@ public final class CraftTree {
             this.split = split;
         }
 
+        /** Предметов и жидкостей рецепт не берёт: работает сама машина. */
+        public boolean poweredOnly() {
+            return takes.list.isEmpty();
+        }
+
+        /** На чём работает такая машина: вращение в SU и энергия в FE за тик, по нулю, если дело в другом. */
+        public double rotation() {
+            return takes.rate == null ? 0 : takes.rate.rotation();
+        }
+
+        public double energy() {
+            return takes.rate == null ? 0 : takes.rate.energy();
+        }
+
         /** Способ, который дерево и калькулятор темпа могут взять сами. */
         public boolean usual() {
             return !reversible && !recycling && !transfer && !side;
@@ -288,6 +302,8 @@ public final class CraftTree {
     /** Версия станций, по которой выбраны рецепты в узлах. */
     private int stationsVersion = Integer.MIN_VALUE;
     public int steps;
+    /** Есть шаг, которому хватает самой машины ({@link Option#poweredOnly}): пустое «осталось добыть» не значит, что всё есть. */
+    public boolean powered;
     public int maxDepth;
     /** Узлы вне раскрытых игроком веток: их общий предел MAX_NODES. */
     private int nodeCount;
@@ -617,6 +633,7 @@ public final class CraftTree {
         craftSet = autocraft && Config.get().treeAutocraft ? Ae2Terminal.craftableNow() : Set.of();
         orderedAt = craftSet.isEmpty() ? 0 : Ae2Terminal.craftableAt();
         stations.clear();
+        powered = false;
         steps = 0;
         maxDepth = 0;
         nodeCount = 0;
@@ -787,6 +804,7 @@ public final class CraftTree {
         long extra = perMinute > 0 ? 0 : node.crafts * perCraft - remaining;
         if (extra > 0) surplus.merge(key, extra, Long::sum);
         steps++;
+        powered |= option.poweredOnly();
         stations.add(option.category);
         if (world.station(option.category) == Stations.State.MISSING) {
             node.stationMissing = true;
@@ -1310,7 +1328,7 @@ public final class CraftTree {
      * предмета, а не его название, поэтому творческий бак сюда попадает вместе с ведром. Мёд из бутылки узнаётся по
      * оставшейся бутылке: бака у неё нет.
      */
-    private boolean isTransfer(Stack result, RecipeView recipe, List<Ing> inputs) {
+    private static boolean isTransfer(World world, Stack result, RecipeView recipe, List<Ing> inputs) {
         List<Stack> liquidsOut = recipe.outputs().stream().filter(o -> o.item().isEmpty()).toList();
         Stack onlyInput = null;
         int items = 0;
@@ -1335,6 +1353,20 @@ public final class CraftTree {
         if (items > 1 || result.item().isEmpty()) return false;
         for (Stack in : liquidsIn) if (world.holds(result, in)) return true;
         return items == 1 && !liquidsIn.isEmpty() && world.remainder(result).is(onlyInput.item().getItem());
+    }
+
+    /** То же для карточки: у жидкости слив из ведра и ячейки стоит после настоящих рецептов ({@link Lookup#find}). */
+    static boolean pours(Stack result, RecipeView recipe) {
+        return pours(World.GAME, result, recipe);
+    }
+
+    static boolean pours(World world, Stack result, RecipeView recipe) {
+        try {
+            return result.item().isEmpty() && recipe.isCrafting() && isTransfer(world, result, recipe, recipe.inputs());
+        } catch (RuntimeException | LinkageError e) {
+            // рецепт не прочитался: стоит, где стоял
+            return false;
+        }
     }
 
     /**
@@ -1444,7 +1476,9 @@ public final class CraftTree {
                     List<Ing> inputs = takes.inputs();
                     int kinds = 0;
                     for (Ing ing : inputs) if (!ing.isEmpty()) kinds++;
-                    if (kinds == 0) continue;
+                    // без входов: генератор из ничего или непрочитанная раскладка. Машина семьи, которой хватает вращения
+                    // или энергии, это настоящий рецепт (окалина у Маховика, 0.3.35)
+                    if (kinds == 0 && !takes.poweredOnly(r, key)) continue;
                     boolean singleKind = distinctKinds(inputs) == 1;
                     // «разборка» (хранилище даёт четыре и больше штук, как блок в слитки) не путь добычи. Бревно в доски и
                     // доски в палки сюда не входят: это обычное изготовление. Металл и самоцветы горстью из одного предмета
@@ -1455,15 +1489,17 @@ public final class CraftTree {
                             if (o.key().equals(key) && o.amount >= 4) unpacking = true;
                         }
                     }
-                    boolean fromNature = isFromNature(inputs);
+                    boolean fromNature = kinds > 0 && isFromNature(inputs);
                     candidates.add(new Candidate(g.category(), r, takes, inputs, unpacking, singleKind,
-                        isRecycling(stack, inputs, singleKind, r.ticks() > 0, usedIn), isTransfer(stack, r, inputs), isSide(key, r, takes),
+                        kinds > 0 && isRecycling(stack, inputs, singleKind, r.ticks() > 0, usedIn), isTransfer(world, stack, r, inputs), isSide(key, r, takes),
                         fromNature, fromNature && kinds == 1 && !isGrid(g.category()), isWasteful(stack, g.category(), inputs)));
                     // входы и выходы уже прочитаны; раскладка JEI нужна только для показа, а держать её
                     // у каждого кандидата каждого дерева дорого по памяти
                     r.release();
                 }
             }
+            // перелив из тары не способ получить ресурс: он в конце списка, как и в карточке
+            candidates.sort(java.util.Comparator.comparing(Candidate::transfer));
             complete = true;
         } catch (Throwable ignored) {
             // без рецептов узел считается сырьём

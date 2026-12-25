@@ -137,7 +137,7 @@ public final class Stickers {
             // первое дерево цели ещё строится по частям в тике
             Draw.label(g, Draw.ellipsize(Component.translatable("rysindex.board.computing").getString(), w - PAD * 2, 12f, Weight.REGULAR), x + PAD, ty + TILE / 2f, 12f, Weight.REGULAR, mutedColor);
         } else if (tree.raw.isEmpty() && tree.ordered.isEmpty()) {
-            Draw.label(g, Component.translatable("rysindex.board.ready").getString(), x + PAD, ty + TILE / 2f, 12f, Weight.REGULAR, t.c("state.ok"));
+            Draw.label(g, Component.translatable(tree.powered ? "rysindex.board.powered" : "rysindex.board.ready").getString(), x + PAD, ty + TILE / 2f, 12f, Weight.REGULAR, t.c("state.ok"));
         } else {
             int room = w - PAD * 2;
             if (!tree.ordered.isEmpty()) {

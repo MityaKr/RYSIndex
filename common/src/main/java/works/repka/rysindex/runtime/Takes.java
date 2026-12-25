@@ -38,6 +38,20 @@ final class Takes {
         return list.stream().map(Take::ing).toList();
     }
 
+    /**
+     * Машина делает ресурс, не беря ни предметов, ни жидкостей: на вращении, энергии, мане. Верим только тому, кто сам
+     * отдаёт темп ({@link RateSource}, машины семьи): у остальных пустые входы это бесплатный генератор или раскладка,
+     * которую мы не смогли прочесть. Темп называет вход, которого на карточке нет: тоже не верим. Машина, которая не берёт
+     * совсем ничего (последний цикл обломка), это разовая находка, а не рецепт.
+     */
+    boolean poweredOnly(RecipeView recipe, Object key) {
+        if (rate == null || !list.isEmpty()) return false;
+        if (!(rate.rotation() > 0) && !(rate.energy() > 0) && !recipe.takesUnseen()) return false;
+        for (RateSource.Flow f : rate.ins()) if (!f.boost()) return false;
+        for (RateSource.Flow f : rate.outs()) if (f.perMinute() > 0 && key.equals(key(f))) return true;
+        return false;
+    }
+
     /** Сколько ресурса выходит в минуту у потока; 0, если числа берутся из карточки. */
     double out(Object key) {
         if (!flowing || rate == null) return 0;

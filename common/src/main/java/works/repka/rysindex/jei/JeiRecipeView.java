@@ -63,6 +63,11 @@ public final class JeiRecipeView<T> implements RecipeView {
         return rateSource;
     }
 
+    @Override
+    public boolean takesUnseen() {
+        return ProcessInputs.any(recipe);
+    }
+
     public JeiRecipeView(JeiBridge bridge, IRecipeCategory<T> category, T recipe, IFocusGroup focus) {
         this.bridge = bridge;
         this.category = category;

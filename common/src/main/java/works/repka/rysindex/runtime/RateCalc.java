@@ -293,7 +293,7 @@ public final class RateCalc {
     private void collect(CraftTree.Node node, Map<Ing, Stack> picks) {
         Object key = node.stack.key();
         Info i = info.computeIfAbsent(key, k -> new Info(k, node.stack));
-        if (i.node == null && node.chosen() != null && !node.children.isEmpty()) {
+        if (i.node == null && node.chosen() != null && node.crafts > 0) {
             i.node = node;
             i.option = node.chosen();
         }

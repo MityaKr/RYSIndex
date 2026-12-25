@@ -402,6 +402,10 @@ public final class TreeScreen extends KeyedScreen {
             state = Component.translatable("rysindex.tree.have_part", n.fromInventory).getString();
             stateColor = t.c("state.ok");
         }
+        if (state.isEmpty() && !have && n.chosen() != null && n.chosen().poweredOnly()) {
+            state = power(n.chosen());
+            stateColor = t.c("text.muted");
+        }
         if (n.routeFrom != null) {
             // две цели выбрали для ресурса разные рецепты: взят выбор цели выше на доске
             String from = Component.translatable("rysindex.tree.route_from", n.routeFrom.name().getString()).getString();
@@ -464,6 +468,14 @@ public final class TreeScreen extends KeyedScreen {
         String name = stack.name().getString();
         return stack instanceof works.repka.rysindex.model.FluidRes
             ? Component.translatable("rysindex.tree.fluid", works.repka.rysindex.runtime.RateCalc.num(count), name).getString() : count + "× " + name;
+    }
+
+    /** На чём машина делает ресурс без сырья: «вращение 16к SU», «600 FE/t»; прочее (мана, условия) написано на карточке. */
+    private static String power(CraftTree.Option o) {
+        List<String> parts = new ArrayList<>();
+        if (o.rotation() > 0) parts.add(Component.translatable("rysindex.tree.rotation", works.repka.rysindex.runtime.RateCalc.num(o.rotation())).getString());
+        if (o.energy() > 0) parts.add(works.repka.rysindex.runtime.Units.energyPerTick(o.energy()));
+        return parts.isEmpty() ? tr("rysindex.tree.on_card") : String.join(" · ", parts);
     }
 
     /** Для подсказки: жидкость с нужным объёмом, а не «1 mB» из узла. */
@@ -762,7 +774,7 @@ public final class TreeScreen extends KeyedScreen {
         }
         Stack rawHover = null;
         if (tree.raw.isEmpty()) {
-            String done = tr(tree.ordered.isEmpty() ? "rysindex.tree.all_have" : "rysindex.tree.all_have_order");
+            String done = tr(tree.powered ? "rysindex.tree.powered" : tree.ordered.isEmpty() ? "rysindex.tree.all_have" : "rysindex.tree.all_have_order");
             Draw.label(g, Draw.ellipsize(done, tilesEnd - px - PAD - 8, 13, Weight.REGULAR), px + PAD, fy + 14, 13, Weight.REGULAR, t.c("state.ok"));
         } else {
             String pin = tr("rysindex.tree.pin");

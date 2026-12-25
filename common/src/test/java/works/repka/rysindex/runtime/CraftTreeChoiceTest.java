@@ -516,13 +516,22 @@ class CraftTreeChoiceTest {
         Node fluid = child(tree(Items.GOLD_BLOCK).root, coolant);
         assertEquals(2, fluid.options.size());
         assertNull(fluid.chosen());
+        assertTrue(CraftTree.pours(world, new FluidRes(coolant, 1), world.recipe("create:empty_bucket")));
+        assertFalse(CraftTree.pours(world, item(Items.BUCKET), world.recipe("create:empty_bucket")));
         CraftTree shortest = tree(Items.GOLD_BLOCK);
         shortest.setShortest(true);
         assertNull(child(shortest.root, coolant).chosen());
         assertNull(tree(Items.BUCKET).root.chosen());
         // настоящий способ берётся, даже если станция дальше
         world.add(new Recipe("eod:melting", SMELTING, List.of(new FluidRes(coolant, 90)), List.of(any(Items.IRON_INGOT)), 0));
-        assertRecipe("eod:melting", child(tree(Items.GOLD_BLOCK).root, coolant));
+        fluid = child(tree(Items.GOLD_BLOCK).root, coolant);
+        assertRecipe("eod:melting", fluid);
+        assertFalse(CraftTree.pours(world, new FluidRes(coolant, 1), world.recipe("eod:melting")));
+        // настоящие способы стоят раньше слива, даже если их категория дальше
+        world.states.put(MILL, Stations.State.MISSING);
+        world.add(new Recipe("eod:late", MILL, List.of(new FluidRes(coolant, 90)), List.of(any(Items.BRICK)), 0));
+        assertEquals(List.of("eod:melting", "eod:late", "create:empty_creative_tank", "create:empty_bucket"),
+            child(tree(Items.GOLD_BLOCK).root, coolant).options.stream().map(o -> o.recipe.id().toString()).toList());
         // мёд из бутылки: бака у бутылки нет, её выдаёт оставшаяся пустая
         world.add(new Recipe("create:honey", DRAINING, List.of(new FluidRes(Fluids.FLOWING_WATER, 250), item(Items.GLASS_BOTTLE)),
             List.of(any(Items.HONEY_BOTTLE)), 0));
@@ -690,6 +699,75 @@ class CraftTreeChoiceTest {
         tree.setAmount(5);
         assertEquals(10, child(tree.root, ash).needed);
         assertEquals(1250, child(tree.root, Fluids.WATER).needed);
+    }
+
+    private Recipe powered(String id, Item out, double rotation, RateSource.Flow... in) {
+        Recipe r = new Recipe(id, MILL, 0, out, 8, List.of());
+        r.rate = new RateSource() {
+            @Override
+            public ResourceLocation rateId() {
+                return r.id;
+            }
+
+            @Override
+            public Result rateAt(Setup setup) {
+                Result.Builder b = Result.builder().rotation(rotation).out(flow(out, 8));
+                for (Flow f : in) b.in(f);
+                return b.build();
+            }
+        };
+        world.add(r);
+        return r;
+    }
+
+    /** Окалина у Маховика: предметов машина не берёт, только вращение. Это рецепт, а не сырьё (0.3.35). */
+    @Test
+    void machineThatOnlyNeedsRotationIsAWay() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        powered("eod:organ/kora", Items.CLAY_BALL, 16000);
+        craft("eod:vitriol", Items.BRICK, 1, Items.CLAY_BALL);
+        CraftTree tree = tree(Items.BRICK);
+        Node scale = child(tree.root, Items.CLAY_BALL);
+        assertRecipe("eod:organ/kora", scale);
+        assertTrue(scale.chosen().usual());
+        assertTrue(scale.chosen().poweredOnly());
+        assertEquals(16000, scale.chosen().rotation());
+        assertTrue(tree.raw.isEmpty());
+        assertTrue(tree.powered);
+        assertRecipe("eod:organ/kora", tree(Items.CLAY_BALL).root);
+        CraftTree shortest = tree(Items.BRICK);
+        shortest.setShortest(true);
+        assertRecipe("eod:organ/kora", child(shortest.root, Items.CLAY_BALL));
+    }
+
+    /** Цель на мане (Семя сада) остаётся рецептом, цикл совсем без входов (обломок) скрыт. */
+    @Test
+    void machineMustTakeSomething() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        Recipe r = powered("eod:wreck_loop/last_cycle", Items.CLAY_BALL, 0);
+        assertTrue(tree(Items.CLAY_BALL).root.options.isEmpty());
+        r.unseen = true;
+        assertRecipe("eod:wreck_loop/last_cycle", tree(Items.CLAY_BALL).root);
+    }
+
+    /** Бесплатный рецепт чужого мода, вход, о котором карточка молчит, и машина, что делает другое: как и раньше, не способ. */
+    @Test
+    void freeRecipesStayHidden() {
+        world.recipes.clear();
+        world.states.put(MILL, Stations.State.OWNED);
+        world.add(new Recipe("othermod:free", MILL, 0, Items.CLAY_BALL, 1, List.of()));
+        assertNull(tree(Items.CLAY_BALL).root.chosen());
+        assertTrue(tree(Items.CLAY_BALL).root.options.isEmpty());
+        powered("eod:hidden_input", Items.CLAY_BALL, 100, flow(Items.DIAMOND, 1));
+        assertTrue(tree(Items.CLAY_BALL).root.options.isEmpty());
+        assertFalse(tree(Items.CLAY_BALL).powered);
+        // добытое в мире остаётся сырьём, даже если машина умеет делать его из вращения
+        powered("eod:clay", Items.CLAY_BALL, 100);
+        world.nature.put(Items.CLAY_BALL, List.of());
+        craft("eod:brick", Items.BRICK, 1, Items.CLAY_BALL);
+        assertNull(child(tree(Items.BRICK).root, Items.CLAY_BALL).chosen());
     }
 
     /** Поток из одних жидкостей: карточка и темп совпадают, но это минута работы, а не партия, которую берут целиком. */
@@ -1064,6 +1142,13 @@ class CraftTreeChoiceTest {
         /** Ступень машины, с которой процесс открыт; 0: темпа машина не отдаёт. */
         final int stage;
         RateSource rate;
+        /** Берёт то, чего темп не называет: ману. */
+        boolean unseen;
+
+        @Override
+        public boolean takesUnseen() {
+            return unseen;
+        }
 
         Recipe(String id, Category category, int ticks, Item out, int count, List<Ing> in) {
             this(id, category, ticks, out, count, in, 0);

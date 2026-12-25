@@ -45,6 +45,14 @@ public final class CategoryOrder {
         return MACHINE;
     }
 
+    /**
+     * Место вкладки с поправкой на слив: {@code pour} у категории, где жидкость только выливают из тары. Она стоит после
+     * всех настоящих рецептов, но раньше сделок, служебного и лута.
+     */
+    public static int place(int rank, boolean pour) {
+        return pour && rank <= MACHINE ? MACHINE * 2 + 1 : rank * 2;
+    }
+
     /** Подходит ли категория под список: запись «пространство имён» или «пространство:путь», без учёта регистра. */
     public static boolean isService(String ns, String path, List<String> service) {
         if (service == null) return false;

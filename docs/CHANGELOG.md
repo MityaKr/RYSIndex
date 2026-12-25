@@ -2,6 +2,13 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.35 (25.12.2026)
+
+* Дерево и темп видят рецепты машин, которым не нужны предметы и жидкости: хватает вращения, энергии или другой силы. В строке дерева написано, сколько вращения и энергии нужно машине.
+* У жидкости слив из ведра и ячейки стоит после настоящих рецептов, и в карточке, и в дереве.
+* EN: The tree and the rate window see recipes of machines that take no items or fluids and run on rotation, energy or another power. The tree row says how much rotation and energy the machine needs.
+* EN: For a fluid, emptying a bucket or a cell comes after the real recipes, on the card and in the tree.
+
 ## 0.3.34 (25.12.2026)
 
 * Дерево предмета, у которого есть цель, открывается с её количеством. Раньше цель ×16 показывалась как ×1, и «Обновить цель» снижало её до одного.

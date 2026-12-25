@@ -82,7 +82,8 @@ public final class Lookup {
             groups.computeIfAbsent(g.category(), k -> new ArrayList<>()).addAll(g.recipes());
         }
         List<Group> out = preferOriginals(groups);
-        out.sort(java.util.Comparator.comparingInt(g -> rank(g.category(), stack, mode, snap)));
+        java.util.Set<Category> pours = mode == Mode.RECIPES && stack.item().isEmpty() ? poursLast(out, r -> CraftTree.pours(stack, r)) : java.util.Set.of();
+        out.sort(java.util.Comparator.comparingInt(g -> CategoryOrder.place(rank(g.category(), stack, mode, snap), pours.contains(g.category()))));
         if (mode == Mode.RECIPES && !(stack instanceof works.repka.rysindex.model.ItemRes)) {
             // существо из JEI (пчела Productive Bees) получается из яйца призыва: его рецепты показываем следом
             Stack egg = spawnEggOf(stack, snap);
@@ -95,6 +96,28 @@ public final class Lookup {
             }
         }
         return out;
+    }
+
+    /**
+     * Внутри групп ставит слив из тары после остальных рецептов.
+     * @return категории, где кроме слива ничего нет
+     */
+    static java.util.Set<Category> poursLast(List<Group> groups, java.util.function.Predicate<RecipeView> pour) {
+        java.util.Set<Category> only = new java.util.HashSet<>();
+        for (int i = 0; i < groups.size(); i++) {
+            Group g = groups.get(i);
+            // чтение раскладки чужого рецепта стоит времени: первый же настоящий рецепт говорит, что группа не о сливе
+            if (g.recipes().isEmpty() || !pour.test(g.recipes().get(0))) continue;
+            List<RecipeView> real = new ArrayList<>(), poured = new ArrayList<>();
+            for (RecipeView r : g.recipes()) (pour.test(r) ? poured : real).add(r);
+            if (real.isEmpty()) {
+                only.add(g.category());
+                continue;
+            }
+            real.addAll(poured);
+            groups.set(i, new Group(g.category(), real));
+        }
+        return only;
     }
 
     /** Для сверки в автотесте: старая сверка повторов с источником по всем нашим рецептам категории. */
