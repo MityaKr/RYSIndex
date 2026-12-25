@@ -633,3 +633,6 @@
 
 Версия 0.3.31, 25.12. Перенос игрока на новый UUID (контракт `player.PlayerMoves` ядра 1.34.0).
 - На сервере под UUID лежат стадии в `data/rysindex_stages.dat` (`ServerStages.Grants`) и хозяин печи в самом блоке. `ServerStages.StageMove` переносит выданные командой; `known` старого не трогается, иначе печи, которые он открывал, встали бы до нового открытия.
+
+Версия 0.3.32, 25.12. `StripForTest`, `SectionsForTest`, `LinksForTest` ушли из `RecipeScreen` в `ui.AutoTestRecipeScreen` (исходники `neoforge`, в боевой jar не идёт).
+- Класс стоит в пакете карточки, поэтому нужные ему поля `RecipeScreen` стали видны пакету. Новое чтение для автотеста добавлять туда, а не методом `…ForTest`.

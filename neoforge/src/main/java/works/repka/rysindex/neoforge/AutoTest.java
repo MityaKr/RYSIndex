@@ -39,6 +39,7 @@ import works.repka.rysindex.runtime.Foreign;
 import works.repka.rysindex.runtime.Indexer;
 import works.repka.rysindex.runtime.Lookup;
 import works.repka.rysindex.runtime.SearchService;
+import works.repka.rysindex.ui.AutoTestRecipeScreen;
 import works.repka.rysindex.ui.Lens;
 import works.repka.rysindex.ui.Overlay;
 import works.repka.rysindex.ui.RecipeScreen;
@@ -4111,9 +4112,9 @@ final class AutoTest {
             AutoTestLinks.log("магазин, страница 1");
             RecipeScreen rs = AutoTestLinks.screen();
             if (rs == null) return;
-            AutoTestLinks.check("раздел", "sources".equals(rs.sectionsForTest().current()), "открыт раздел " + rs.sectionsForTest().current());
-            AutoTestLinks.check("счётчик", rs.stripForTest().pager().contains("сделк") || rs.stripForTest().pager().contains("из"),
-                "счётчик «" + rs.stripForTest().pager() + "»");
+            AutoTestLinks.check("раздел", "sources".equals(AutoTestRecipeScreen.sections(rs).current()), "открыт раздел " + AutoTestRecipeScreen.sections(rs).current());
+            AutoTestLinks.check("счётчик", AutoTestRecipeScreen.strip(rs).pager().contains("сделк") || AutoTestRecipeScreen.strip(rs).pager().contains("из"),
+                "счётчик «" + AutoTestRecipeScreen.strip(rs).pager() + "»");
             List<works.repka.rysindex.content.LinkCardView> cards = AutoTestLinks.cards();
             AutoTestLinks.check("карточка во всю ширину", !cards.isEmpty() && cards.get(0).width() > works.repka.rysindex.content.LinkCardView.MIN_W,
                 cards.isEmpty() ? "карточек нет" : "ширина " + cards.get(0).width());
@@ -4169,7 +4170,7 @@ final class AutoTest {
         step("links: chip", () -> {
             RecipeScreen rs = AutoTestLinks.screen();
             if (rs == null) return;
-            RecipeScreen.LinksForTest l = rs.linksForTest();
+            AutoTestRecipeScreen.Links l = AutoTestRecipeScreen.links(rs);
             AutoTestLinks.check("чип", l.chips().equals(List.of("2 квеста")) && l.chipRects().get(0) != null, "чипы " + l.chips());
             linksHover(l.chipRects().isEmpty() ? null : l.chipRects().get(0));
         }, 8);
@@ -4177,18 +4178,18 @@ final class AutoTest {
             AutoTestLinks.log("список по наведению");
             RecipeScreen rs = AutoTestLinks.screen();
             if (rs == null) return;
-            RecipeScreen.LinksForTest l = rs.linksForTest();
+            AutoTestRecipeScreen.Links l = AutoTestRecipeScreen.links(rs);
             AutoTestLinks.check("список", l.open() == 0 && l.rows().size() == 3, "открыт " + l.open() + ", строк " + l.rows().size());
         }, 1);
         shot("links_chip_popover");
         step("links: hover row", () -> {
             RecipeScreen rs = AutoTestLinks.screen();
-            if (rs != null && !rs.linksForTest().rowRects().isEmpty()) linksHover(rs.linksForTest().rowRects().get(1));
+            if (rs != null && !AutoTestRecipeScreen.links(rs).rowRects().isEmpty()) linksHover(AutoTestRecipeScreen.links(rs).rowRects().get(1));
         }, 6);
         shot("links_chip_row_hover");
         step("links: click row", () -> {
             RecipeScreen rs = AutoTestLinks.screen();
-            linksClick(rs == null || rs.linksForTest().rowRects().isEmpty() ? null : rs.linksForTest().rowRects().get(1), "mention_eternity", "строка списка");
+            linksClick(rs == null || AutoTestRecipeScreen.links(rs).rowRects().isEmpty() ? null : AutoTestRecipeScreen.links(rs).rowRects().get(1), "mention_eternity", "строка списка");
         }, 4);
         step("links: themes glass", () -> {
             parkMouse();
@@ -4250,7 +4251,7 @@ final class AutoTest {
         step("links: none log", () -> {
             AutoTestLinks.log("без поставщика");
             RecipeScreen rs = AutoTestLinks.screen();
-            boolean clean = rs == null || rs.linksForTest().chips().isEmpty() && !rs.selectGroupForTest(c -> c instanceof works.repka.rysindex.runtime.Links.LinkCategory);
+            boolean clean = rs == null || AutoTestRecipeScreen.links(rs).chips().isEmpty() && !rs.selectGroupForTest(c -> c instanceof works.repka.rysindex.runtime.Links.LinkCategory);
             AutoTestLinks.check("без поставщика", clean, rs == null ? "карточка не открылась (у предмета ничего нет)" : "ни чипа, ни категорий поставщика");
         }, 1);
         shot("links_none");
@@ -4270,7 +4271,7 @@ final class AutoTest {
             RYSIndex.LOG.info("[strip] {}: карточка не открыта", tag);
             return;
         }
-        RecipeScreen.StripForTest s = rs.stripForTest();
+        AutoTestRecipeScreen.Strip s = AutoTestRecipeScreen.strip(rs);
         RYSIndex.LOG.info("[strip] {}: счётчик «{}», название «{}», значков станций {}, «+N» {}, карточка {}", tag, s.pager(), s.title(),
             s.stations().size(), s.chip()[2] > 0 ? s.chip()[0] + "," + s.chip()[1] + " " + s.chip()[2] + "×" + s.chip()[3] : "нет",
             java.util.Arrays.toString(rs.cardBounds()));
@@ -4314,9 +4315,9 @@ final class AutoTest {
         RYSIndex.LOG.info("[strip] длинное название: {} «{}», в карточке станции {}", stripLong.id, stripLong.title.getString(), inCard);
     }
 
-    private static void stripHover(java.util.function.Function<RecipeScreen.StripForTest, int[]> at, String what) {
+    private static void stripHover(java.util.function.Function<AutoTestRecipeScreen.Strip, int[]> at, String what) {
         if (!(mc().screen instanceof RecipeScreen rs)) return;
-        int[] p = at.apply(rs.stripForTest());
+        int[] p = at.apply(AutoTestRecipeScreen.strip(rs));
         if (p == null) {
             RYSIndex.LOG.info("[strip] навести на {}: нет на экране", what);
             return;
@@ -4441,7 +4442,7 @@ final class AutoTest {
             RYSIndex.LOG.info("[help] FAIL {}: карточка не открыта ({})", tag, mc().screen);
             return;
         }
-        RecipeScreen.SectionsForTest s = rs.sectionsForTest();
+        AutoTestRecipeScreen.Sections s = AutoTestRecipeScreen.sections(rs);
         List<String> pages = new ArrayList<>();
         int info = 0, own = 0;
         for (RecipeView r : s.help()) {

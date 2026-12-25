@@ -75,7 +75,7 @@ public final class RecipeScreen extends KeyedScreen {
     private static final int MAX_TABS = 11;
 
     /** Разделы карточки. Пятый, «Граф», открывает дерево крафта. */
-    private enum Section { RECIPES, USES, SOURCES, HELP }
+    enum Section { RECIPES, USES, SOURCES, HELP }
 
     private record Tab(Stack stack, Lookup.Mode mode) {}
 
@@ -83,7 +83,7 @@ public final class RecipeScreen extends KeyedScreen {
 
     public record Placed(RecipeView recipe, int x, int y, int rowX, int rowY, int rowW, int rowH) {}
 
-    private record StationSpot(Stack stack, int x, int y, int size) {}
+    record StationSpot(Stack stack, int x, int y, int size) {}
 
     private record Page(int start, int end) {}
 
@@ -108,7 +108,7 @@ public final class RecipeScreen extends KeyedScreen {
         return TABS.size();
     }
 
-    private static final class Nav {
+    static final class Nav {
         @Nullable final Stack focus;
         Section section;
         final Map<Section, List<Group>> sections;
@@ -140,11 +140,11 @@ public final class RecipeScreen extends KeyedScreen {
     private final Deque<Nav> history = new ArrayDeque<>();
     /** Куда вернуться клавишей «вперёд» после «назад». Новый переход его очищает. */
     private final Deque<Nav> forward = new ArrayDeque<>();
-    private Nav nav;
+    Nav nav;
     private int cardX, cardY, cardW, cardH;
     private int widestCard;
     private final Kit.Hits hits = new Kit.Hits();
-    private final List<StationSpot> stations = new ArrayList<>();
+    final List<StationSpot> stations = new ArrayList<>();
     private final List<StationSpot> historySpots = new ArrayList<>();
     private final List<Placed> placed = new ArrayList<>();
     /** Версии инвентаря и сети AE2 при последнем пересчёте «+» и статусов. */
@@ -174,10 +174,10 @@ public final class RecipeScreen extends KeyedScreen {
     /** Курсор над значком подсказки в шапке: показать клавиши карточки. */
     private boolean hintHover;
     /** «+N» у станций категории и плашка со всеми станциями: x, y, w, h; w = 0, если «+N» нет. */
-    private final int[] stationsChip = new int[4], stationsPopup = new int[4];
+    final int[] stationsChip = new int[4], stationsPopup = new int[4];
     /** Название в строке категории, как нарисовано (для автотеста), и середина его левого края. */
-    private String stripTitle = "";
-    private final int[] stripTitleAt = new int[2];
+    String stripTitle = "";
+    final int[] stripTitleAt = new int[2];
     private boolean stationsOpen;
     private final List<StationSpot> popupSpots = new ArrayList<>();
     /** Что показывает плашка (станции или варианты ячейки), её заголовок и место, от которого она открыта. */
@@ -188,19 +188,19 @@ public final class RecipeScreen extends KeyedScreen {
 
     /** Чип «N квестов» в шапке (макет {@code _audit/rysindex-quests/3_quests_chip}): упоминания предмета от модов семьи. */
     private static final int CHIP_H = 13, MENTION_W = 165, MENTION_ROW = 24, MENTION_RUBRIC = 12, MENTION_HEAD = 13, MENTION_MAX = 200;
-    private List<works.repka.rysindex.runtime.Links.Shown> mentions = List.of();
+    List<works.repka.rysindex.runtime.Links.Shown> mentions = List.of();
     @Nullable
     private Stack mentionsFor;
     private int mentionsVersion = Integer.MIN_VALUE;
     /** Раскрытый список: номер чипа (-1: закрыт), закреплён ли кликом, место панельки и строк. */
-    private int mentionsOpen = -1;
+    int mentionsOpen = -1;
     private boolean mentionsPinned;
-    private int[] mentionsBox = new int[4];
+    int[] mentionsBox = new int[4];
     private final Scroller mentionsScroll = new Scroller();
 
-    private record MentionSpot(int x, int y, int w, int h, works.repka.ryscore.links.ItemLinks.Mention mention) {}
+    record MentionSpot(int x, int y, int w, int h, works.repka.ryscore.links.ItemLinks.Mention mention) {}
 
-    private final List<MentionSpot> mentionSpots = new ArrayList<>();
+    final List<MentionSpot> mentionSpots = new ArrayList<>();
 
     private RecipeScreen(@Nullable Screen parent, Nav nav) {
         super(Component.translatable("rysindex.recipes.title"));
@@ -243,7 +243,7 @@ public final class RecipeScreen extends KeyedScreen {
         return out;
     }
 
-    private static int total(List<Group> groups) {
+    static int total(List<Group> groups) {
         int sum = 0;
         for (Group g : groups) sum += g.recipes().size();
         return sum;
@@ -538,35 +538,6 @@ public final class RecipeScreen extends KeyedScreen {
         return false;
     }
 
-    /** Для автотеста: строка категории последнего кадра (счётчик, название, «+N», значки станций). */
-    public record StripForTest(String pager, String title, int titleX, int titleY, int[] chip, List<int[]> stations) {}
-
-    public StripForTest stripForTest() {
-        List<int[]> spots = new ArrayList<>();
-        for (StationSpot s : stations) spots.add(new int[] {s.x, s.y, s.size});
-        return new StripForTest(pagerText(group().recipes().size()), stripTitle, stripTitleAt[0], stripTitleAt[1], stationsChip.clone(), spots);
-    }
-
-    /** Для автотеста: открытый раздел, рецептов в каждом разделе, есть ли сведения JEI вне «Справки». */
-    public record SectionsForTest(String current, Map<String, Integer> counts, boolean infoOutsideHelp, List<RecipeView> help) {}
-
-    public SectionsForTest sectionsForTest() {
-        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
-        boolean stray = false;
-        for (Section s : Section.values()) {
-            counts.put(s.name().toLowerCase(java.util.Locale.ROOT), total(nav.sections.get(s)));
-            if (s == Section.HELP) continue;
-            for (Group g : nav.sections.get(s)) {
-                String path = g.category().id.getPath();
-                stray |= path.equals("information") || path.equals("info");
-                for (RecipeView r : g.recipes()) stray |= r.getClass().getSimpleName().equals("JeiInfoView");
-            }
-        }
-        List<RecipeView> help = new ArrayList<>();
-        for (Group g : nav.sections.get(Section.HELP)) help.addAll(g.recipes());
-        return new SectionsForTest(nav.section.name().toLowerCase(java.util.Locale.ROOT), counts, stray, help);
-    }
-
     /** Для автотеста: перейти на раздел по имени («help»), как кликом по вкладке. */
     public void switchSectionForTest(String name) {
         switchSection(Section.valueOf(name.toUpperCase(java.util.Locale.ROOT)));
@@ -577,7 +548,7 @@ public final class RecipeScreen extends KeyedScreen {
         return new int[] {pageScroll, maxScroll()};
     }
 
-    private Group group() {
+    Group group() {
         return nav.groups.get(Math.min(nav.group, nav.groups.size() - 1));
     }
 
@@ -1081,7 +1052,7 @@ public final class RecipeScreen extends KeyedScreen {
     }
 
     /** Текст счётчика: «5 рецептов» на единственной странице, «1–2 из 5» при нескольких. */
-    private String pagerText(int total) {
+    String pagerText(int total) {
         if (pageCount() <= 1) {
             // поставщик считает своими словами: «3 сделки»
             String own = works.repka.rysindex.runtime.Links.count(group().category(), total);
@@ -1245,7 +1216,7 @@ public final class RecipeScreen extends KeyedScreen {
         return left;
     }
 
-    private int[][] chipAt = new int[0][];
+    int[][] chipAt = new int[0][];
 
     private boolean overMentions(double mx, double my) {
         return mentionsOpen >= 0 && over(mx, my, mentionsBox[0], mentionsBox[1], mentionsBox[2], mentionsBox[3]);
@@ -1382,25 +1353,6 @@ public final class RecipeScreen extends KeyedScreen {
             return true;
         }
         return false;
-    }
-
-    /** Для автотеста: чипы, раскрытый список и его строки последнего кадра. */
-    public record LinksForTest(List<String> chips, List<int[]> chipRects, int open, int[] box, List<String> rows, List<int[]> rowRects) {}
-
-    public LinksForTest linksForTest() {
-        List<String> labels = new ArrayList<>();
-        List<int[]> rects = new ArrayList<>();
-        for (int i = 0; i < mentions.size(); i++) {
-            labels.add(mentions.get(i).mentions().label().getString());
-            rects.add(i < chipAt.length && chipAt[i] != null ? chipAt[i].clone() : null);
-        }
-        List<String> rows = new ArrayList<>();
-        List<int[]> rowRects = new ArrayList<>();
-        for (MentionSpot s : mentionSpots) {
-            rows.add(s.mention.title().getString());
-            rowRects.add(new int[] {s.x, s.y, s.w, s.h});
-        }
-        return new LinksForTest(labels, rects, mentionsOpen, mentionsBox.clone(), rows, rowRects);
     }
 
     /** Для автотеста: раскрыть список чипа, как кликом. */

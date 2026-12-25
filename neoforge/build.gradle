@@ -81,7 +81,7 @@ processResources {
 
 // Код автотеста (AutoTest*, стенд CoreKitBench) в боевой jar не идёт (с 0.3.10): с ним CurseForge не пропускал файл
 // через автоматическую проверку. Полный jar с автотестом собирается рядом с классификатором autotest, его берёт prodtest.
-def autotestClasses = ['works/repka/rysindex/neoforge/AutoTest*', 'works/repka/rysindex/neoforge/CoreKitBench*']
+def autotestClasses = ['works/repka/rysindex/neoforge/AutoTest*', 'works/repka/rysindex/ui/AutoTest*', 'works/repka/rysindex/neoforge/CoreKitBench*']
 tasks.named('jar', Jar) {
     exclude autotestClasses
 }

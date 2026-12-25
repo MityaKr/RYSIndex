@@ -10,6 +10,7 @@ import net.minecraft.world.item.Items;
 import works.repka.rysindex.RYSIndex;
 import works.repka.rysindex.content.LinkCardView;
 import works.repka.rysindex.model.Category;
+import works.repka.rysindex.ui.AutoTestRecipeScreen;
 import works.repka.rysindex.ui.RecipeScreen;
 import works.repka.ryscore.links.ItemLinks;
 import works.repka.ryscore.links.ItemLinks.Action;
@@ -184,9 +185,9 @@ final class AutoTestLinks {
             RYSIndex.LOG.info("[links] FAIL {}: карточка не открыта ({})", tag, Minecraft.getInstance().screen);
             return;
         }
-        RecipeScreen.SectionsForTest s = rs.sectionsForTest();
-        RecipeScreen.StripForTest strip = rs.stripForTest();
-        RecipeScreen.LinksForTest l = rs.linksForTest();
+        AutoTestRecipeScreen.Sections s = AutoTestRecipeScreen.sections(rs);
+        AutoTestRecipeScreen.Strip strip = AutoTestRecipeScreen.strip(rs);
+        AutoTestRecipeScreen.Links l = AutoTestRecipeScreen.links(rs);
         StringBuilder cards = new StringBuilder();
         for (LinkCardView v : cards()) {
             cards.append(" [").append(v.card().id().getPath()).append(' ').append(v.card().state()).append(' ').append(v.width()).append('×').append(v.height());

@@ -2,7 +2,7 @@
 
 Собрана `_shared/tools/make-map.py` 2026-12-25. Руками не править: после структурных правок пересобрать.
 
-Java: 194 файлов, 39909 строк. Модули gradle: `common`. Переводы: `common/src/main/resources/assets/rysindex/lang/en_us.json`, `common/src/main/resources/assets/rysindex/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/advanced_ae/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/ars_nouveau/lang/ru_ru.json`.
+Java: 195 файлов, 39926 строк. Модули gradle: `common`. Переводы: `common/src/main/resources/assets/rysindex/lang/en_us.json`, `common/src/main/resources/assets/rysindex/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/advanced_ae/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/ars_nouveau/lang/ru_ru.json`.
 Читать сначала: `CLAUDE.md`, `README.md`.
 
 ## Точки входа
@@ -15,7 +15,7 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 - `design/` — 38 файлов
 - `docs/` — 38 файлов
 - `gradle/` — 2 файлов
-- `neoforge/` — 997 файлов
+- `neoforge/` — 998 файлов
 - `prodtest/` — 13131 файлов
 - `questscope/` — 16 файлов; RYSQuests
 - `ryspulse/` — 12 файлов; RYSPulse
@@ -157,7 +157,7 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 - `QuickCraft` 136 — Быстрый крафт (идея EMI): клавиша над предметом раскладывает его рецепт в сетку открытого окна, не открывая карточку.
 - `RateScreen` 1115 — Калькулятор темпа (задача 8.8, макеты design/rate-calc): что нужно и сколько в минуту, дерево линии, число машин на каждом шаге, что возить снаружи, контуры и отходы.
 - `RecipeRestyle` 107 — Перекраска окон рецептов модов под тему.
-- `RecipeScreen` 2308 — Карточка предмета, размеры из design/CardV2.dc.html.
+- `RecipeScreen` 2260 — Карточка предмета, размеры из design/CardV2.dc.html.
 - `RecipeShot` 106 — Снимок рецепта в PNG (идея EMI): рецепт рисуется во внеэкранный буфер в масштабе интерфейса и ложится в screenshots/rysindex/.
 - `SearchHistory` 41 — Прошлые запросы поиска, как в JEI: запрос запоминается, когда поле получает или теряет фокус, стрелка вверх возвращает предыдущий, вниз следующий, после самого нового поле пустеет.
 - `SettingsScreen` 325 — Настройки мода.
@@ -215,13 +215,13 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 **rysindex.ui** (1)
 - `TooltipWidthTest` 51 — Подсказка не шире трети экрана, а перенос не теряет цвет и слова.
 
-## `neoforge/src/main/java` — пакет `works.repka.rysindex.neoforge`
+## `neoforge/src/main/java` — пакет `works.repka.rysindex`
 
-**(корень)** (12)
-- `AutoTest` 5350 — Автотест для разработки: включается свойством -Drysindex.autotest.
+**neoforge** (12)
+- `AutoTest` 5351 — Автотест для разработки: включается свойством -Drysindex.autotest.
 - `AutoTestBuilds` 290 — Поставщик построек для сценария builds: две машины с категориями JEI, названными как у RYSMachines (rysmachines:machine//), процессы со ступенями и постройки рецептами.
 - `AutoTestJei` 272 — Часть автотеста, которая разговаривает с JEI напрямую: сверка «что знает JEI и что показываем мы» и замеры родного интерфейса JEI.
-- `AutoTestLinks` 204 — Тестовый поставщик сведений для сценария links: вместо книги RYSQuests.
+- `AutoTestLinks` 205 — Тестовый поставщик сведений для сценария links: вместо книги RYSQuests.
 - `AutoTestTrees` 254 — Сценарий trees: пути, которые дерево берёт само для обычных предметов сборки, строками в trees.txt папки игры.
 - `ClientPayloads` 73 — Обработчики пакетов на клиенте.
 - `CoreKitBench` 241 — Стенд автотеста для нового в коре 1.9.0: линии, пунктир, ломаные, дуги, кольца, значки и виджеты Kit (выпадающий список, флажок, выбор «один из», панелька, окно-вопрос).
@@ -231,12 +231,12 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 - `ServerGive` 71 — Сервер: выдача предметов из режима читов.
 - `ServerStages` 556 — Стадии на стороне сервера.
 
-**ae2** (3)
+**neoforge.ae2** (3)
 - `Ae2ClientHooks` 73 — Клиент: кнопка замещения в режиме обработки терминала шаблонов и строка в подсказке шаблона.
 - `AlternativesHolder` 8 — Вход шаблона обработки AE2, которому миксин дал варианты замещения.
 - `ProcessingSubstitution` 98 — Замещение в шаблонах обработки AE2.
 
-**mixin** (20)
+**neoforge.mixin** (20)
 - `AEProcessingPatternMixin` 112 · миксин — Шаблон обработки с вариантами: каждый вход перечисляет все допустимые предметы.
 - `AbstractFurnaceBlockEntityMixin` 26 · миксин — Печь, плавильня и коптильня.
 - `Ae2RepoMixin` 23 · миксин — Клиентский список сети AE2 обновился пакетом сервера: отметки рецептов и «+» пересчитываются сразу, а не по таймеру, и содержимое сети не перечитывается, пока оно не менялось.
@@ -258,7 +258,7 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 - `StartEventObserverMixin` 28 · миксин — Единственное вмешательство во внутренности JEI: наблюдатель событий получает запуск и остановку JEI как два Runnable, и мы оборачиваем их, чтобы запуск шёл в фоновом потоке.
 - `StonecutterMenuMixin` 68 · миксин — Камнерез.
 
-**net** (10)
+**neoforge.net** (10)
 - `GivePayload` 26 — С клиента на сервер: выдать предмет в режиме читов (в инвентарь или на курсор) или убрать предмет с курсора.
 - `LootHashPayload` 23 — Сервер сообщает хеш готовых источников добычи (0.2.16).
 - `LootNeedPayload` 20 — Клиент просит источники добычи с этим хешем: на диске их нет.
@@ -269,3 +269,6 @@ Java: 194 файлов, 39909 строк. Модули gradle: `common`. Пер�
 - `ProcessingAlternativesPayload` 23 — С клиента на сервер: группы взаимозаменяемых предметов рецепта, только что разложенного в терминал шаблонов AE2.
 - `StageNoticePayload` 20 — Сервер не дал выполнить рецепт: какая стадия его закрывает.
 - `StagePayload` 50 — Стадии от сервера: описания (id и JSON) и то, какие из них открыты этому игроку.
+
+**ui** (1)
+- `AutoTestRecipeScreen` 63 — Что автотест читает из карточки рецептов.
