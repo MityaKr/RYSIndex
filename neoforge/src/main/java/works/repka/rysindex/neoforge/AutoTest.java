@@ -4606,7 +4606,37 @@ final class AutoTest {
 
     // --- сценарий help: вкладка «Справка» (наши страницы и сведения JEI нашим видом, серая без них) ---
 
-    private static void helpOpen(net.minecraft.world.item.Item item, boolean toHelp) {
+    /** Предмет, у которого есть сведения JEI и нет ничего другого; null, если в сборке таких нет. */
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.world.item.Item helpInfo;
+
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.world.item.Item helpInfoOnly() {
+        List<net.minecraft.world.item.Item> items = new ArrayList<>(List.of(Items.CREEPER_SPAWN_EGG));
+        int limit = 4000;
+        for (Stack s : Indexer.snapshot().stacks) {
+            if (s.key() instanceof net.minecraft.world.item.Item item && items.size() < limit) items.add(item);
+        }
+        for (net.minecraft.world.item.Item item : items) {
+            Stack stack = new ItemRes(new ItemStack(item));
+            boolean info = false, other = false;
+            for (Lookup.Mode mode : Lookup.Mode.values()) {
+                for (Lookup.Group g : Lookup.find(stack, mode)) {
+                    if (!works.repka.rysindex.content.HelpContent.isHelp(g.category())) other = true;
+                    else for (RecipeView r : g.recipes()) info |= r instanceof works.repka.rysindex.jei.JeiInfoView;
+                }
+                if (other) break;
+            }
+            if (info && !other) return item;
+        }
+        return null;
+    }
+
+    private static void helpOpen(@org.jetbrains.annotations.Nullable net.minecraft.world.item.Item item, boolean toHelp) {
+        if (item == null) {
+            mc().setScreen(null);
+            return;
+        }
         mc().setScreen(new InventoryScreen(mc().player));
         RecipeScreen.clearTabs();
         RecipeScreen.open(new ItemRes(new ItemStack(item)), Lookup.Mode.RECIPES);
@@ -4625,6 +4655,10 @@ final class AutoTest {
     }
 
     private static void helpLog(String tag, String expect) {
+        if (expect.equals("info") && helpInfo == null) {
+            RYSIndex.LOG.info("[help] SKIP {}: в сборке нет предмета только со сведениями", tag);
+            return;
+        }
         if (!(mc().screen instanceof RecipeScreen rs)) {
             RYSIndex.LOG.info("[help] FAIL {}: карточка не открыта ({})", tag, mc().screen);
             return;
@@ -4782,7 +4816,19 @@ final class AutoTest {
             stripWindow(1280, 800);
         }, 10);
         // яйцо призыва тихони: рецептов нет, карточка открывается на «Справке» со сведениями JEI
-        step("help: egg", () -> helpOpen(Items.CREEPER_SPAWN_EGG, false), 20);
+        // в большой сборке у яйца есть рецепты: берётся первый предмет, у которого есть только сведения
+        step("help: samples", () -> {
+            helpInfo = helpInfoOnly();
+            RYSIndex.LOG.info("[help] предмет только со сведениями: {}", helpInfo);
+            if (works.repka.rysindex.content.HelpContent.concept(ResourceLocation.fromNamespaceAndPath("prolom", "flow")) == null) {
+                // образцы понятий легли на диск после сборки индекса: собрать его заново
+                works.repka.rysindex.content.HelpContent.reload(mc().getResourceManager());
+                Indexer.request("autotest help samples");
+            }
+        }, 5);
+        step("help: samples ready", () -> stuck > 2400 || Indexer.state() == Indexer.State.READY
+            && works.repka.rysindex.content.HelpContent.concept(ResourceLocation.fromNamespaceAndPath("prolom", "flow")) != null, () -> {}, 10);
+        step("help: egg", () -> helpOpen(helpInfo, false), 20);
         step("help: egg log", () -> helpLog("яйцо тихони", "info"), 1);
         shot("help_egg");
         step("help: egg glass", () -> ThemeManager.select("ryscore:glass"), 8);
@@ -4849,7 +4895,7 @@ final class AutoTest {
             mc().setScreen(null);
             stripWindow(960, 540);
         }, 10);
-        step("help: narrow egg", () -> helpOpen(Items.CREEPER_SPAWN_EGG, false), 20);
+        step("help: narrow egg", () -> helpOpen(helpInfo, false), 20);
         step("help: narrow egg log", () -> helpLog("узкое окно, яйцо тихони", "info"), 1);
         shot("help_narrow_egg");
         step("help: restore", () -> {

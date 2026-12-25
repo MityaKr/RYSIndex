@@ -70,8 +70,11 @@ public final class TreeScreen extends KeyedScreen {
         if (amount > 1) tree.setAmount(amount);
     }
 
+    /** Дерево предмета. Закреплённая цель открывается своим деревом: с её количеством и выбором рецептов. */
     public static void open(Stack stack) {
-        open(stack, null, 0);
+        Board.Goal goal = Board.goal(stack);
+        if (goal != null) openGoal(goal);
+        else open(stack, null, 0);
     }
 
     /** Общая сумма по всем целям доски: вкладка «Все цели» поверх дерева первой цели. */
@@ -87,12 +90,15 @@ public final class TreeScreen extends KeyedScreen {
         return all;
     }
 
-    /** Дерево с этим маршрутом и количеством: так открывается цель с доски и выбранный в сравнении маршрут. */
+    /**
+     * Дерево с этим маршрутом и количеством: так открывается цель с доски и выбранный в сравнении маршрут. Количество 0:
+     * столько, сколько у цели, иначе «Обновить цель» снизит её до одного.
+     */
     public static void open(Stack stack, @Nullable CraftTree.Route route, long amount) {
         Minecraft mc = Minecraft.getInstance();
         Screen parent = mc.screen;
         if (parent instanceof TreeScreen ts) parent = ts.parent;
-        mc.setScreen(new TreeScreen(parent, stack, route, amount));
+        mc.setScreen(new TreeScreen(parent, stack, route, Board.amount(amount, Board.goal(stack))));
     }
 
     /**

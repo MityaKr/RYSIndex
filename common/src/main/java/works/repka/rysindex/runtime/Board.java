@@ -115,6 +115,11 @@ public final class Board {
         return null;
     }
 
+    /** С каким количеством открыть дерево: заданное, без него количество закреплённой цели, без цели один. */
+    public static long amount(long asked, @org.jetbrains.annotations.Nullable Goal goal) {
+        return asked > 0 ? asked : goal == null ? 1 : Math.max(1, goal.amount);
+    }
+
     /** Закрепляет цель или обновляет количество и маршрут уже закреплённой. @return true, если цель новая. */
     public static boolean set(Stack stack, long amount, CraftTree.Route route) {
         ensureLoaded();

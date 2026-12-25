@@ -2,6 +2,16 @@
 
 Подробности разработки в `06-dev-log.md`. До версии 0.3.0 мод назывался RYScope.
 
+## 0.3.34 (25.12.2026)
+
+* Дерево предмета, у которого есть цель, открывается с её количеством. Раньше цель ×16 показывалась как ×1, и «Обновить цель» снижало её до одного.
+* Темп: у высекателя AE2 и машин Mekanism (дробитель, обогатитель, плавильня, пилорама и другие) время и энергия теперь известны. Счёт идёт для станции без улучшений, свой темп можно поставить поверх.
+* Темп: если время станций неизвестно, это сказано у числа машин: «2 и ещё 4 без времени».
+* У «Последовательной сборки» в темпе есть значок.
+* EN: The tree of an item that has a goal opens with the goal's amount. Before, a goal of 16 was shown as 1, and "Update goal" lowered it to one.
+* EN: Rate: the AE2 inscriber and Mekanism machines (crusher, enrichment chamber, smelter, sawmill and others) now have a time and energy use. They are counted without upgrades, and you can set your own rate on top.
+* EN: Rate: if the time of some stations is unknown, the machine count says so: "2 and 4 more with no time". Sequenced assembly has its icon.
+
 ## 0.3.33 (25.12.2026)
 
 * Строка «не хватает» под рецептом показывает, сколько штук нужно ещё: у рецептов машин, где в ячейке лежит сразу несколько, стояло «×1».

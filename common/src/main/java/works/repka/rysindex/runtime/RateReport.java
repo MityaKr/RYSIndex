@@ -82,7 +82,9 @@ public final class RateReport {
             for (Map.Entry<Object, Double> e : r.waste.entrySet()) w.add(amount(calc, e.getKey(), e.getValue()));
             out.add(tr("rysindex.rate.waste") + ": " + String.join(", ", w));
         }
-        out.add(Component.translatable("rysindex.rate.report.total", r.machines,
+        int unknown = calc.unknown();
+        String machines = unknown == 0 ? Integer.toString(r.machines) : r.machines + " " + Component.translatable("rysindex.rate.machines_more", unknown).getString();
+        out.add(Component.translatable("rysindex.rate.report.total", machines,
             r.energy > RateModel.EPS ? Units.energyPerTick(r.energy) : "—").getString());
         return out;
     }
@@ -124,6 +126,7 @@ public final class RateReport {
         for (Map.Entry<Object, Double> e : r.waste.entrySet()) waste.addProperty(id(calc, e.getKey()), round(e.getValue()));
         o.add("waste", waste);
         o.addProperty("machines", r.machines);
+        o.addProperty("untimed", calc.unknown());
         o.addProperty("energy_fe_t", round(r.energy));
         o.addProperty("rotation_su", round(r.rotation));
         return o;

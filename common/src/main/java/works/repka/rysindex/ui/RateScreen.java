@@ -425,12 +425,11 @@ public final class RateScreen extends KeyedScreen {
         if (s.kind != RateModel.Kind.MADE || n.repeat || info == null) return;
         // машина
         float mxp = colMachine();
-        Stack machine = RateCalc.machine(info);
-        if (machine != null) {
+        if (RateCalc.machine(info) != null || info.option != null) {
             g.pose().pushPose();
             g.pose().translate(mxp, cy - 4, 0);
             g.pose().scale(0.5f, 0.5f, 1f);
-            machine.render(g, 0, 0);
+            machineIcon(g, info, 0, 0);
             g.pose().popPose();
             mxp += 11;
         }
@@ -475,6 +474,21 @@ public final class RateScreen extends KeyedScreen {
         }
     }
 
+    /** Предмет станции, а у категории без станций (последовательная сборка) её собственный значок. */
+    private static void machineIcon(GuiGraphics g, RateCalc.Info info, int x, int y) {
+        Stack machine = RateCalc.machine(info);
+        if (machine != null) {
+            machine.render(g, x, y);
+            return;
+        }
+        if (info.option == null) return;
+        try {
+            info.option.category.renderIcon(g, x, y);
+        } catch (RuntimeException | LinkageError ignored) {
+            // чужой значок не ломает окно
+        }
+    }
+
     /** Пометка у построенной машины со ступенями: «построена», если рядом показана та же ступень, иначе «у тебя: II». */
     private static String built(RateCalc.Info info) {
         String stage = RateCalc.builtLabel(info);
@@ -514,10 +528,8 @@ public final class RateScreen extends KeyedScreen {
             });
             Stack machine = RateCalc.machine(info);
             Draw.roundBox(g, cName, y + 1, 18, 18, 3f, t.c("slot.bg"), t.c("slot.border"));
-            if (machine != null) {
-                machine.render(g, cName + 1, y + 2);
-                if (hot && Kit.over(mx, my, cName, y + 1, 18, 18)) hovered = machine;
-            }
+            machineIcon(g, info, cName + 1, y + 2);
+            if (machine != null && hot && Kit.over(mx, my, cName, y + 1, 18, 18)) hovered = machine;
             String nm = Draw.ellipsize(RateCalc.machineName(info), cSetup - cName - 30, 12.5f, Weight.REGULAR);
             Draw.label(g, nm, cName + 22, cy - 3.5f, 12.5f, Weight.REGULAR, t.c("text.primary"));
             String makes = info.stack.name().getString() + ", " + RateCalc.num(s.made()) + " " + RateCalc.unit(info.stack);
@@ -659,7 +671,10 @@ public final class RateScreen extends KeyedScreen {
         }
         // крупные числа
         int bw = (w - 4) / 2;
-        big(g, t, x, y, bw, Integer.toString(r.machines), "", tr("rysindex.rate.machines_total"),
+        // шаги без известного времени в число не вошли: об этом сказано у самого числа
+        int unknown = calc.unknown();
+        big(g, t, x, y, bw, Integer.toString(r.machines), "", unknown == 0 ? tr("rysindex.rate.machines_total")
+                : Component.translatable("rysindex.rate.machines_more", unknown).getString(),
             base == null ? null : delta(r.machines - base.machines(), true));
         big(g, t, x + bw + 4, y, bw, r.energy > RateModel.EPS ? Units.compact(r.energy) : "0", Units.energyUnit() + "/t", tr("rysindex.rate.energy"),
             base == null ? null : delta(r.energy - base.energy(), false));
@@ -699,13 +714,6 @@ public final class RateScreen extends KeyedScreen {
                 y = kv(g, t, s, s == null ? "" : s.name().getString(), RateCalc.num(e.getValue()), s == null ? "" : unitShort(s), x, y, w, mx, my);
             }
             y = callout(g, t, tr("rysindex.rate.waste_warn"), x, y + 2, w);
-        }
-        // руками на верстаке машин не бывает: считаются только шаги, время которых можно задать
-        long unknown = r.untimed.stream().map(calc::info).filter(i -> i == null || !i.byHand).count();
-        if (unknown > 0) {
-            String line = Component.translatable("rysindex.rate.untimed", unknown).getString();
-            Draw.label(g, Draw.ellipsize(line, w, 11, Weight.REGULAR), x, y + 6, 11, Weight.REGULAR, t.c("text.muted"));
-            y += 14;
         }
         return y;
     }
@@ -808,10 +816,10 @@ public final class RateScreen extends KeyedScreen {
             }
         }
         // темп вручную
-        if (info.untimed && prefKey != null) {
+        if ((info.untimed || info.byStation) && prefKey != null) {
             y = section(g, t, tr("rysindex.rate.manual_title"), x, y, w);
-            y = note(g, t, tr(info.manualFromData ? "rysindex.rate.manual_data" : info.byHand ? "rysindex.rate.manual_hand" : "rysindex.rate.manual_hint"), x, y, w, t.c("text.muted"));
-            double cur = info.manual;
+            y = note(g, t, tr(info.byStation ? "rysindex.rate.manual_station" : info.manualFromData ? "rysindex.rate.manual_data" : info.byHand ? "rysindex.rate.manual_hand" : "rysindex.rate.manual_hint"), x, y, w, t.c("text.muted"));
+            double cur = info.byStation && s != null && s.proc != null ? s.proc.perMinute * s.proc.out(info.key) : info.manual;
             Kit.stepper(g, t, hits, x, y + 2, 70, cur > 0 ? RateCalc.num(cur) : "—", mx, my,
                 () -> setManual(prefKey, Math.max(0, cur - manualStep(cur))), () -> setManual(prefKey, cur + manualStep(cur)));
             Draw.label(g, RateCalc.unit(info.stack), x + 74, y + 11, 11, Weight.REGULAR, t.c("text.muted"));
@@ -909,7 +917,7 @@ public final class RateScreen extends KeyedScreen {
             vx += Draw.labelWidth(delta, 10.5f, Weight.MEDIUM) + 2;
         }
         if (!unitText.isEmpty()) Draw.label(g, unitText, vx, y + 11, 11, Weight.REGULAR, t.c("text.muted"));
-        Draw.label(g, label, x + 5, y + 22, 10.5f, Weight.REGULAR, t.c("text.muted"));
+        Draw.label(g, Draw.ellipsize(label, w - 8, 10.5f, Weight.REGULAR), x + 5, y + 22, 10.5f, Weight.REGULAR, t.c("text.muted"));
     }
 
     private int kv(GuiGraphics g, Theme t, @Nullable Stack icon, String k, String v, String small, int x, int y, int w, int mx, int my) {

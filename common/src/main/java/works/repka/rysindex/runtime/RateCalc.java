@@ -63,6 +63,8 @@ public final class RateCalc {
         public int built;
         /** У рецепта нет времени: темп можно задать вручную. */
         public boolean untimed;
+        /** Время взято у станции без улучшений ({@link StationTimes}): свой темп можно поставить поверх. */
+        public boolean byStation;
         /** Времени тут и не бывает: шаг делают руками на верстаке или другой мгновенной станции ({@link Handwork}). */
         public boolean byHand;
         /** Что нужно один раз, а не в минуту: пресс-форма, катализатор, инструмент. */
@@ -129,6 +131,18 @@ public final class RateCalc {
 
     public CraftTree tree() {
         return tree;
+    }
+
+    /** Сколько шагов не посчитано: время станции неизвестно. Руками на верстаке машин не бывает, такие шаги не в счёт. */
+    public int unknown() {
+        RateModel.Result r = result;
+        if (r == null) return 0;
+        int n = 0;
+        for (Object key : r.untimed) {
+            Info i = info.get(key);
+            if (i == null || !i.byHand) n++;
+        }
+        return n;
     }
 
     public @Nullable Info info(Object key) {
@@ -352,7 +366,17 @@ public final class RateCalc {
             p.rotation = data.rotation();
             p.energy = data.energy();
         }
-        if (i.manual > 0) p.perMinute = i.manual / outPer;
+        if (i.manual > 0) {
+            p.perMinute = i.manual / outPer;
+            return p;
+        }
+        StationTimes.Time time = StationTimes.of(option.category.id);
+        if (time != null) {
+            i.untimed = false;
+            i.byStation = true;
+            p.perMinute = TICKS_PER_MINUTE / time.ticks();
+            p.energy = time.energy();
+        }
         return p;
     }
 
