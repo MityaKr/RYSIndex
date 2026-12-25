@@ -483,6 +483,7 @@
   "rysindex.ore.above_bottom": "bottom+%s",
   "rysindex.ore.below_top": "top−%s",
   "rysindex.stage.blocked": "This recipe is locked by the stage “%s”",
+  "rysindex.move.stages": "granted stages: %s",
   "rysindex.click_area.show": "Show recipes",
   "rysindex.recipes.category_all": "All recipes in this category",
   "key.rysindex.hide": "Hide item from the list (Shift: all variants)",

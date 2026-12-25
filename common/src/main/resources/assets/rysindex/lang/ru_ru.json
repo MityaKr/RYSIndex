@@ -483,6 +483,7 @@
   "rysindex.ore.above_bottom": "дно+%s",
   "rysindex.ore.below_top": "верх−%s",
   "rysindex.stage.blocked": "Рецепт закрыт стадией «%s»",
+  "rysindex.move.stages": "выданных стадий: %s",
   "rysindex.click_area.show": "Показать рецепты",
   "rysindex.recipes.category_all": "Все рецепты категории",
   "key.rysindex.hide": "Скрыть предмет из списка (Shift: все варианты)",

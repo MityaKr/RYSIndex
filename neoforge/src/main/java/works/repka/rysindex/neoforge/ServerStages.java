@@ -43,6 +43,7 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import works.repka.ryscore.player.PlayerMoves;
 import works.repka.rysindex.RYSIndex;
 import works.repka.rysindex.neoforge.net.StagePayload;
 import works.repka.rysindex.stage.StageDef;
@@ -69,6 +70,7 @@ public final class ServerStages {
     private ServerStages() {}
 
     static void register(IEventBus gameBus) {
+        PlayerMoves.register(new StageMove());
         gameBus.addListener((AddReloadListenerEvent e) -> e.addListener((ResourceManagerReloadListener) ServerStages::load));
         gameBus.addListener((OnDatapackSyncEvent e) -> e.getRelevantPlayers().forEach(ServerStages::sync));
         gameBus.addListener((AdvancementEvent.AdvancementEarnEvent e) -> {
@@ -401,6 +403,39 @@ public final class ServerStages {
 
     /** Сервер, для которого уже проверен перенос стадий из RYScope (слабая ссылка: мир одиночной игры не держим). */
     private static java.lang.ref.WeakReference<MinecraftServer> migratedFor = new java.lang.ref.WeakReference<>(null);
+
+    /**
+     * Перенос игрока на новый UUID (0.3.31, {@code /rys player move} ядра): стадии, выданные командой. Открытые достижением
+     * едут с файлом достижений игры. Последнее известное состояние старого остаётся: по нему работают печи, которые он открывал.
+     */
+    private static final class StageMove implements PlayerMoves.Provider {
+        @Override
+        public String modId() {
+            return RYSIndex.MOD_ID;
+        }
+
+        private static Component count(Set<String> stages) {
+            return Component.translatableWithFallback("rysindex.move.stages", "granted stages: %s", stages.size());
+        }
+
+        @Override
+        public PlayerMoves.Findings preview(PlayerMoves.Context c) {
+            Grants g = grants(c.server());
+            Set<String> old = g.byPlayer.getOrDefault(c.from(), Set.of()), own = g.byPlayer.getOrDefault(c.to(), Set.of());
+            if (old.isEmpty()) return PlayerMoves.Findings.nothing();
+            PlayerMoves.Findings out = PlayerMoves.Findings.found(count(old));
+            return own.isEmpty() ? out : out.kept(count(own));
+        }
+
+        @Override
+        public PlayerMoves.Report move(PlayerMoves.Context c) {
+            Grants g = grants(c.server());
+            Set<String> old = g.byPlayer.remove(c.from());
+            if (old != null) g.byPlayer.computeIfAbsent(c.to(), k -> new HashSet<>()).addAll(old);
+            g.setDirty();
+            return null;
+        }
+    }
 
     /** Стадии, выданные игрокам командой. Хранится вместе с миром. */
     private static final class Grants extends SavedData {
