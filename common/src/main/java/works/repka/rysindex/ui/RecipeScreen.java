@@ -1712,11 +1712,12 @@ public final class RecipeScreen extends KeyedScreen {
         if (!network && !works.repka.rysindex.runtime.InventoryView.tracking()) return null;
         int total = 0, have = 0;
         boolean stored = false;
-        Map<String, Integer> missing = new LinkedHashMap<>();
+        Map<String, Long> missing = new LinkedHashMap<>();
         Map<String, Integer> orderable = new LinkedHashMap<>();
         // присадка, без которой процесс идёт, нехваткой не считается
         List<Ing> inputs = works.repka.rysindex.runtime.Supply.needed(recipe);
         works.repka.rysindex.runtime.Ae2Terminal.State[] states = works.repka.rysindex.runtime.Supply.states(inputs);
+        long[] lacking = works.repka.rysindex.runtime.Supply.lacking(inputs, states);
         for (int i = 0; i < inputs.size(); i++) {
             Ing in = inputs.get(i);
             if (in.isEmpty()) continue;
@@ -1732,7 +1733,7 @@ public final class RecipeScreen extends KeyedScreen {
                 have++;
                 continue;
             }
-            missing.merge(in.options.get(0).name().getString(), 1, Integer::sum);
+            missing.merge(in.options.get(0).name().getString(), Math.max(1, lacking[i]), Long::sum);
             if (works.repka.rysindex.runtime.Config.get().countStorages) {
                 for (Stack option : in.options) {
                     stored |= option.key() instanceof net.minecraft.world.item.Item item && works.repka.rysindex.runtime.Storages.count(item) > 0;
@@ -1749,7 +1750,7 @@ public final class RecipeScreen extends KeyedScreen {
         }
         StringBuilder names = new StringBuilder();
         int shown = 0;
-        for (Map.Entry<String, Integer> e : missing.entrySet()) {
+        for (Map.Entry<String, Long> e : missing.entrySet()) {
             if (shown == 2) break;
             if (shown++ > 0) names.append(", ");
             names.append(e.getKey()).append(" ×").append(e.getValue());

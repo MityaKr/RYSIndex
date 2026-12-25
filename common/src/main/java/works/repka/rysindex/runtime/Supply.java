@@ -58,6 +58,45 @@ public final class Supply {
         return out;
     }
 
+    /**
+     * Сколько штук не хватает каждому входу: у закрытого ({@code states} не MISSING) ноль, у остальных нужное число
+     * первого варианта без того, что от него осталось после закрытых входов.
+     */
+    public static long[] lacking(List<Ing> ings, State[] states) {
+        Map<Item, Integer> inventory = tracking() ? InventoryView.snapshot() : Map.of();
+        Map<Item, Long> stored = Ae2Terminal.active() ? Ae2Terminal.amounts() : Map.of();
+        Map<Object, Long> have = new HashMap<>();
+        for (Map.Entry<Item, Integer> e : inventory.entrySet()) have.merge(e.getKey(), (long) e.getValue(), Long::sum);
+        for (Map.Entry<Item, Long> e : stored.entrySet()) have.merge(e.getKey(), e.getValue(), Long::sum);
+        return lacking(ings, states, have);
+    }
+
+    static long[] lacking(List<Ing> ings, State[] states, Map<Object, Long> have) {
+        Map<Object, Long> left = new HashMap<>(have);
+        for (int i = 0; i < states.length; i++) {
+            Ing ing = ings.get(i);
+            if (ing.isEmpty() || states[i] != State.HAVE) continue;
+            for (Stack option : ing.options) {
+                long need = Math.max(1, option.amount);
+                if (left.getOrDefault(option.key(), 0L) >= need) {
+                    left.merge(option.key(), -need, Long::sum);
+                    break;
+                }
+            }
+        }
+        long[] out = new long[states.length];
+        for (int i = 0; i < states.length; i++) {
+            Ing ing = ings.get(i);
+            if (ing.isEmpty() || states[i] != State.MISSING) continue;
+            Stack first = ing.options.get(0);
+            long need = Math.max(1, first.amount);
+            long part = Math.max(0, Math.min(need - 1, left.getOrDefault(first.key(), 0L)));
+            if (part > 0) left.merge(first.key(), -part, Long::sum);
+            out[i] = need - part;
+        }
+        return out;
+    }
+
     /** Входы рецепта без необязательных присадок машины. */
     public static List<Ing> needed(works.repka.rysindex.model.RecipeView recipe) {
         return recipe.rateSource() == null ? recipe.inputs() : Takes.of(recipe, recipe.inputs()).inputs();

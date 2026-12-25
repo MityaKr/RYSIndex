@@ -63,6 +63,13 @@ final class AutoTest {
     private static int stuck;
     private static Stack lensCard;
 
+    /**
+     * {@code -Drysindex.autotest.join=true}: мир открывает и игру закрывает автотест другого мода семьи (RYSQuests, сценарий
+     * {@code repys31}). Он ставит свойство {@code rysindex.autotest.go}, наш сценарий проходит в его мире и отвечает
+     * свойством {@code rysindex.autotest.done}: одна загрузка большой сборки на два автотеста.
+     */
+    private static final boolean JOIN = Boolean.getBoolean("rysindex.autotest.join");
+
     private AutoTest() {}
 
     static void install(IEventBus bus) {
@@ -100,6 +107,8 @@ final class AutoTest {
     }
 
     private static void step(String name, BooleanSupplier ready, Runnable action, int waitAfter) {
+        // в чужом мире сценарии идут подряд, игру закрывает тот, кто её открыл
+        if (JOIN && (name.equals("quit") || name.equals("done"))) return;
         STEPS.add(new Step(name, ready, action, waitAfter));
     }
 
@@ -232,6 +241,16 @@ final class AutoTest {
     }
 
     private static void build() {
+        if (JOIN) {
+            step("join: setup", () -> mc().player != null && mc().getOverlay() == null, () -> {
+                mc().setScreen(null);
+                Config.get().searchLanguages = new ArrayList<>(List.of("en_us", "ru_ru"));
+                Config.get().lastSearch = "";
+                Config.get().replaceJeiInterface = true;
+                Config.get().overlayEnabled = true;
+                writeSamples();
+            }, 20);
+        } else {
         // на свежей папке вместо главного меню открывается экран специальных возможностей: годится любой экран
         step("title", () -> mc().screen != null && mc().level == null && mc().getOverlay() == null && total > 40, () -> {
             mc().options.pauseOnLostFocus = false;
@@ -260,6 +279,7 @@ final class AutoTest {
             skipBackupQuestion();
             return mc().player != null && mc().level != null && mc().screen == null;
         }, () -> {}, 40);
+        }
         step("jei", () -> !ModList.get().isLoaded("jei") || Foreign.get() != null || stuck > 400, () ->
             RYSIndex.LOG.info("[autotest] источник JEI: {}", Foreign.get() == null ? "нет" : Foreign.get().name()), 10);
         step("index", () -> Indexer.state() == Indexer.State.READY && !Indexer.snapshot().stacks.isEmpty(), () -> {
@@ -280,6 +300,10 @@ final class AutoTest {
             command("tp @s 0.5 -60 0.5 0 0");
             command("fill -3 -60 -3 3 -56 6 minecraft:air");
         }, 30);
+        if ("big".equals(System.getProperty("rysindex.autotest"))) {
+            buildBig();
+            return;
+        }
         if ("trees".equals(System.getProperty("rysindex.autotest"))) {
             buildTrees();
             return;
@@ -1309,6 +1333,11 @@ final class AutoTest {
                 { "concept": "prolom:shift", "title": "Сдвиг", "keywords": "shift",
                   "body": [ { "p": "Сдвиг переводит Двигатель на следующий слой. Сначала проба, потом сам сдвиг. Нужен ровный [[help:prolom:flow|поток]]." } ] }
                 """);
+            if (JOIN) {
+                // примеры стадий закрывают стекло и камень: дерево настоящей сборки с ними не то, что у игрока
+                works.repka.rysindex.content.HelpContent.reload(mc().getResourceManager());
+                return;
+            }
             java.nio.file.Files.writeString(dir.resolve("stages/diamond.json"), """
                 { "name": "Diamond age", "order": 2, "advancement": "minecraft:end/kill_dragon", "hint": "Defeat the Ender Dragon to unlock",
                   "items": ["minecraft:diamond_pickaxe", "minecraft:enchanting_table", "#minecraft:beds"],
@@ -2538,8 +2567,11 @@ final class AutoTest {
     private static void buildTrees() {
         step("trees: window", () -> {
             stripWindow(1280, 800);
-            mc().getLanguageManager().setSelected("ru_ru");
-            mc().reloadResourcePacks();
+            // перечитывать ресурсы большой сборки долго: только если язык другой
+            if (!"ru_ru".equals(mc().getLanguageManager().getSelected())) {
+                mc().getLanguageManager().setSelected("ru_ru");
+                mc().reloadResourcePacks();
+            }
             command("clear @s");
         }, 40);
         step("trees: ready", () -> mc().getOverlay() == null && Foreign.get() != null && Indexer.state() == Indexer.State.READY, () -> {}, 60);
@@ -2566,6 +2598,161 @@ final class AutoTest {
         step("trees: close", () -> mc().setScreen(null), 5);
         step("trees: dump", AutoTestTrees::dump, () -> {}, 5);
         step("quit", () -> mc().stop(), 0);
+    }
+
+    /**
+     * Накопительная проверка на копии большой сборки ({@code big}): деревья и темп предметов из свойств, справка, цели доски
+     * и «Все цели», учёт сундука рядом, «Содержимое сундуков», карточки мультиблоков ({@code -Drysindex.autotest.cards}).
+     */
+    private static void buildBig() {
+        tickLimit = 20 * 2400;
+        buildTrees();
+        step("big: rate reports", () -> {}, 1);
+        for (String id : AutoTestTrees.names("rysindex.autotest.rates")) {
+            step("big: rate " + id, () -> AutoTestTrees.open(id, works.repka.rysindex.ui.RateScreen::open), 5);
+            step("big: rate ready " + id, () -> rateReady() || stuck > 1200, () -> {
+                if (!rateReady()) {
+                    RYSIndex.LOG.info("[big] FAIL темп {}: расчёт не готов за минуту", id);
+                    return;
+                }
+                var c = rateScreen().calc();
+                List<String> lines = new ArrayList<>();
+                for (var e : c.result().steps.entrySet()) {
+                    var st = e.getValue();
+                    var info = c.info(e.getKey());
+                    lines.add((info == null || info.stack == null ? String.valueOf(e.getKey()) : info.stack.name().getString()) + " " + st.kind
+                        + " нужно " + round(st.need) + "/мин, машин " + st.machines + " (" + round(st.exact) + ")"
+                        + (info == null || info.option == null ? "" : " <- " + info.option.category.title.getString() + " {" + info.option.recipe.id() + "}"));
+                }
+                RYSIndex.LOG.info("[big] темп {}: на {}/мин, машин {}, энергия {}, вращение {}, без времени {}, снаружи {}", id, c.perMinute(),
+                    c.result().machines, round(c.result().energy), round(c.result().rotation), c.result().untimed, c.result().outside);
+                for (String line : lines) RYSIndex.LOG.info("[big]   {}", line);
+                var md = works.repka.rysindex.runtime.RateReport.write(c);
+                RYSIndex.LOG.info("[big] {} отчёт темпа {}: {}", md != null ? "PASS" : "FAIL", id, md);
+            }, 5);
+            step("big: rate machines " + id, () -> { if (mc().screen instanceof works.repka.rysindex.ui.RateScreen rs) rs.showTab(1); }, 6);
+            shot("big_rate_machines_" + id.replaceAll("[^a-z0-9_]+", "_"));
+            step("big: rate report " + id, () -> { if (mc().screen instanceof works.repka.rysindex.ui.RateScreen rs) rs.showTab(2); }, 6);
+            shot("big_rate_report_" + id.replaceAll("[^a-z0-9_]+", "_"));
+            closesByInventoryKey("темп " + id);
+        }
+        // цели доски из настоящей сборки, вкладка «Все цели»
+        step("big: goals", () -> {
+            mc().setScreen(null);
+            works.repka.rysindex.runtime.Board.set(item("ae2:logic_processor"), 16, null);
+            works.repka.rysindex.runtime.Board.set(item("create:precision_mechanism"), 4, null);
+        }, 10);
+        step("big: goals ready", () -> {
+            // сумму строит только открытый экран или стикер в режиме «сумма»: просим сами
+            works.repka.rysindex.runtime.Board.wantCombined();
+            return works.repka.rysindex.runtime.Board.combined() != null || stuck > 1200;
+        }, () -> {
+            var all = works.repka.rysindex.runtime.Board.combined();
+            RYSIndex.LOG.info("[big] {} сумма целей: целей {}, шагов {}, неполная {}", all != null && all.goalCount() == 2 && !all.incomplete ? "PASS" : "FAIL",
+                all == null ? -1 : all.goalCount(), all == null ? -1 : all.steps, all != null && all.incomplete);
+            if (all != null) for (var r : all.raw.values()) RYSIndex.LOG.info("[big]   сырьё {} x{}", r.stack.name().getString(), r.need);
+        }, 5);
+        step("big: goal tree", () -> works.repka.rysindex.ui.TreeScreen.open(item("ae2:logic_processor")), 40);
+        // «Все цели» стоит вкладкой в шапке дерева: на снимке видно, где её искать, щелчок делает openAll
+        shot("big_goal_tree");
+        step("big: all goals", works.repka.rysindex.ui.TreeScreen::openAll, 60);
+        step("big: all goals state", () -> RYSIndex.LOG.info("[big] {} экран «Все цели»",
+            mc().screen instanceof works.repka.rysindex.ui.TreeScreen ts && ts.showsAll() ? "PASS" : "FAIL"), 2);
+        shot("big_all_goals");
+        closesByInventoryKey("«Все цели»");
+        shot("big_goals_hud");
+        step("big: goals off", () -> {
+            works.repka.rysindex.runtime.Board.remove(item("ae2:logic_processor"));
+            works.repka.rysindex.runtime.Board.remove(item("create:precision_mechanism"));
+        }, 5);
+        // «Учитывать хранилища рядом»: сундук открыли один раз, дерево берёт из него
+        step("big: chest", () -> {
+            command("clear @s");
+            command("setblock 0 -60 2 minecraft:chest{Items:[{Slot:0b,id:\"minecraft:redstone\",count:40},{Slot:1b,id:\"minecraft:quartz\",count:12}]}");
+            command("tp @s 0.5 -60 0.5 0 30");
+        }, 20);
+        step("big: chest open", AutoTest::openBlock, 25);
+        step("big: chest close", () -> mc().player.closeContainer(), 25);
+        step("big: chest check", () -> {
+            long n = works.repka.rysindex.runtime.Storages.count(Items.REDSTONE);
+            RYSIndex.LOG.info("[big] {} хранилищ учтено {}, редстоуна {} (ожидается 40)", n == 40 ? "PASS" : "FAIL",
+                works.repka.rysindex.runtime.Storages.inRange(), n);
+        }, 2);
+        step("big: tree with chest", () -> works.repka.rysindex.ui.TreeScreen.open(new ItemRes(new ItemStack(Items.COMPARATOR))), 30);
+        shot("big_tree_with_chest");
+        step("big: chest away", () -> {
+            mc().setScreen(null);
+            command("setblock 0 -60 2 minecraft:air");
+            command("kill @e[type=item]");
+        }, 5);
+        // «Содержимое сундуков»: источники седла
+        step("big: chest loot", () -> {
+            parkMouse();
+            mc().setScreen(new InventoryScreen(mc().player));
+            RecipeScreen.clearTabs();
+            RecipeScreen.open(new ItemRes(new ItemStack(Items.SADDLE)), Lookup.Mode.RECIPES);
+            if (mc().screen instanceof RecipeScreen rs) {
+                openSources();
+                boolean found = rs.selectGroupForTest(c -> c.id.equals(works.repka.rysindex.content.LootContent.CHESTS));
+                RYSIndex.LOG.info("[big] {} «Содержимое сундуков» у седла", found ? "PASS" : "FAIL");
+            } else RYSIndex.LOG.info("[big] FAIL карточка седла не открылась");
+        }, 40);
+        step("big: chest loot names", () -> {
+            if (!(mc().screen instanceof RecipeScreen rs)) return;
+            for (var p : rs.placed()) if (p.recipe() instanceof works.repka.rysindex.content.SourceView v) RYSIndex.LOG.info("[big]   сундук: {} [{}]", v.name().getString(), v.id());
+        }, 1);
+        shot("big_chest_loot");
+        for (String name : AutoTestTrees.names("rysindex.autotest.cards")) {
+            step("big: card " + name, () -> {
+                parkMouse();
+                mc().setScreen(new InventoryScreen(mc().player));
+                RecipeScreen.clearTabs();
+                boolean uses = name.startsWith("@");
+                AutoTestTrees.open(name, s -> RecipeScreen.open(s, uses ? Lookup.Mode.USES : Lookup.Mode.RECIPES));
+                if (!(mc().screen instanceof RecipeScreen rs)) {
+                    RYSIndex.LOG.info("[big] FAIL карточка {}: окно {}", name, mc().screen);
+                    return;
+                }
+                Stack s = rs.focus();
+                List<String> cats = new ArrayList<>();
+                for (Lookup.Group g : Lookup.find(s, uses ? Lookup.Mode.USES : Lookup.Mode.RECIPES)) cats.add(g.category().id + "×" + g.recipes().size());
+                RYSIndex.LOG.info("[big] PASS карточка {}: {}", name, cats);
+                // у машин сборки категория на MMR: её карточку и смотрим
+                if (!uses) rs.selectGroupForTest(c -> c.id.toString().contains("modular_machinery") || c.id.getNamespace().equals("mmr"));
+            }, 60);
+            shot("big_card_" + name.replaceAll("[^a-z0-9_]+", "_"));
+            if (name.startsWith("@")) {
+                step("big: next tab " + name, () -> mc().screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, 0, 0), 60);
+                shot("big_card_next_" + name.replaceAll("[^a-z0-9_]+", "_"));
+            }
+        }
+        buildHelp();
+        buildNext();
+        step("big: end", () -> {
+            mc().setScreen(null);
+            RYSIndex.LOG.info("[big] DONE");
+            System.setProperty("rysindex.autotest.done", "true");
+        }, 1);
+    }
+
+    private static String round(double v) {
+        return Double.isNaN(v) ? "нет" : String.format(java.util.Locale.ROOT, "%.3f", v);
+    }
+
+    private static ItemRes item(String id) {
+        return new ItemRes(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))));
+    }
+
+    /** Клавиша инвентаря закрывает окно семьи (ядро 1.29). */
+    private static void closesByInventoryKey(String what) {
+        Screen[] was = new Screen[1];
+        step("big: E", () -> {
+            parkMouse();
+            was[0] = mc().screen;
+            pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_E);
+        }, 6);
+        step("big: E check", () -> RYSIndex.LOG.info("[big] {} E закрывает {}", was[0] != null && mc().screen != was[0] ? "PASS" : "FAIL", what), 1);
+        step("big: E clean", () -> mc().setScreen(null), 2);
     }
 
     /** Самородок в дереве, плане и кратчайшем пути берётся из слитка, а не из переплавки кирки (0.3.21). */
@@ -5310,6 +5497,7 @@ final class AutoTest {
     }
 
     private static void tick() {
+        if (JOIN && System.getProperty("rysindex.autotest.go") == null) return;
         if (index >= STEPS.size()) return;
         if (total == 0) {
             // автотесты идут без звука (просьба автора): игра могла записать громкость обратно в options.txt
