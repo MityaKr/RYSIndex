@@ -2,7 +2,7 @@
 
 Собрана `_shared/tools/make-map.py` 2026-12-25. Руками не править: после структурных правок пересобрать.
 
-Java: 192 файлов, 39822 строк. Модули gradle: `common`. Переводы: `common/src/main/resources/assets/rysindex/lang/en_us.json`, `common/src/main/resources/assets/rysindex/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/advanced_ae/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/ars_nouveau/lang/ru_ru.json`.
+Java: 194 файлов, 39909 строк. Модули gradle: `common`. Переводы: `common/src/main/resources/assets/rysindex/lang/en_us.json`, `common/src/main/resources/assets/rysindex/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/advanced_ae/lang/ru_ru.json`, `prodtest/run-eod/kubejs/assets/ars_nouveau/lang/ru_ru.json`.
 Читать сначала: `CLAUDE.md`, `README.md`.
 
 ## Точки входа
@@ -11,12 +11,12 @@ Java: 192 файлов, 39822 строк. Модули gradle: `common`. Пер�
 - миксины: `neoforge/src/main/resources/rysindex.mixins.json`
 
 ## Папки
-- `common/` — 800 файлов
+- `common/` — 744 файлов
 - `design/` — 38 файлов
 - `docs/` — 38 файлов
 - `gradle/` — 2 файлов
-- `neoforge/` — 1050 файлов
-- `prodtest/` — 13129 файлов
+- `neoforge/` — 997 файлов
+- `prodtest/` — 13131 файлов
 - `questscope/` — 16 файлов; RYSQuests
 - `ryspulse/` — 12 файлов; RYSPulse
 - `rysquests-companion/` — 10 файлов; RYSQuests Компаньон (вторая версия концепта)
@@ -142,7 +142,8 @@ Java: 192 файлов, 39822 строк. Модули gradle: `common`. Пер�
 - `TransferPolicy` 21 — Кто раскладывает наш рецепт в открытое окно: мод этого окна своим обработчиком переноса JEI (терминал Integrated Terminals берёт предметы из сети) или мы кликами из инвентаря.
 - `Units` 67 — Единицы измерения.
 
-**stage** (1)
+**stage** (2)
+- `StageCarry` 17 — Выданные стадии при переносе игрока на новый UUID: старые складываются со своими у нового, у старого пусто.
 - `StageDef` 96 — Описание стадии в виде, пригодном для сервера: без клиентских классов.
 
 **ui** (19)
@@ -208,6 +209,9 @@ Java: 192 файлов, 39822 строк. Модули gradle: `common`. Пер�
 - `RateModelTest` 178 — Счёт калькулятора темпа.
 - `TransferPolicyTest` 34 — Кому отдать перенос рецепта: обработчику мода открытого окна или кликам из инвентаря.
 
+**rysindex.stage** (1)
+- `StageCarryTest` 35
+
 **rysindex.ui** (1)
 - `TooltipWidthTest` 51 — Подсказка не шире трети экрана, а перенос не теряет цвет и слова.
 
@@ -225,7 +229,7 @@ Java: 192 файлов, 39822 строк. Модули gradle: `common`. Пер�
 - `RysIndexNeoForge` 184 — Общая точка входа.
 - `RysIndexNeoForgeClient` 199 — Клиентская часть: переводит события NeoForge в вызовы общего кода.
 - `ServerGive` 71 — Сервер: выдача предметов из режима читов.
-- `ServerStages` 521 — Стадии на стороне сервера.
+- `ServerStages` 556 — Стадии на стороне сервера.
 
 **ae2** (3)
 - `Ae2ClientHooks` 73 — Клиент: кнопка замещения в режиме обработки терминала шаблонов и строка в подсказке шаблона.

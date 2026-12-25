@@ -46,6 +46,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import works.repka.ryscore.player.PlayerMoves;
 import works.repka.rysindex.RYSIndex;
 import works.repka.rysindex.neoforge.net.StagePayload;
+import works.repka.rysindex.stage.StageCarry;
 import works.repka.rysindex.stage.StageDef;
 
 /**
@@ -430,8 +431,7 @@ public final class ServerStages {
         @Override
         public PlayerMoves.Report move(PlayerMoves.Context c) {
             Grants g = grants(c.server());
-            Set<String> old = g.byPlayer.remove(c.from());
-            if (old != null) g.byPlayer.computeIfAbsent(c.to(), k -> new HashSet<>()).addAll(old);
+            StageCarry.move(g.byPlayer, c.from(), c.to());
             g.setDirty();
             return null;
         }
